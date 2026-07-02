@@ -11,6 +11,13 @@ limiting, logging). npm-workspaces-style monorepo: `server/` (Express API) + `cl
 (API serves the built client). See `docs/PROJECT-STATUS.md` for current state and open
 issues, `README.md` for the full guide.
 
+**Resuming in a fresh session?** This file auto-loads, so you already have the
+architecture and conventions. For *where we left off*: read `docs/DEMO-ENHANCEMENTS.md`
+for roadmap status (what's shipped ✅ / what's next) and skim `git log`;
+`docs/PROJECT-STATUS.md` is the fuller snapshot. The security-demo features and how to
+run each are in `docs/DEMO-PLAYBOOK.md`, and every abuse endpoint's outcome header is in
+`docs/OUTCOME-HEADERS.md`.
+
 ## Commands
 
 Run from the repo root unless noted. Each app is its own npm package; root scripts fan

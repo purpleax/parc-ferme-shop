@@ -452,7 +452,7 @@ and the cacheable image endpoint are all served from that one origin.
 
 1. `node -v` → must be ≥ 22.5.
 2. `npm run setup && npm run seed` → ends with “✔ Seeded …” and the demo accounts.
-3. `npm test` → 31 server tests + 2 client tests pass.
+3. `npm test` → 65 server tests + 2 client tests pass.
 4. `npm run dev` → banner shows the API on :4000; open http://localhost:5173 —
    you should see the dark “OWN THE APEX” hero with animated speed streaks.
 5. `npm run demo` (in a second terminal) → ends with

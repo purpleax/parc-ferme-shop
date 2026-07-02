@@ -5,8 +5,15 @@ import { db } from '../db.js';
 import { badRequest, notFound } from '../errors.js';
 import { parse } from '../middleware.js';
 import { imageUrl } from './helpers.js';
+import type { Response } from 'express';
 
 const router = Router();
+
+// Origin-set outcome signal for add-to-cart, for Fastly rules targeting
+// inventory hoarding / scalping. Mirrors X-Auth-Event / X-Payment-Event.
+function cartEvent(res: Response, event: string) {
+  res.setHeader('X-Cart-Event', event);
+}
 
 const cartIdSchema = z.string().uuid('Invalid cart id');
 const addItemSchema = z.object({
@@ -71,33 +78,39 @@ router.get('/:cartId', (req, res) => {
 });
 
 router.post('/:cartId/items', (req, res) => {
-  const cartId = parse(cartIdSchema, req.params.cartId);
-  const body = parse(addItemSchema, req.body);
-  if (!db.prepare('SELECT id FROM carts WHERE id = ?').get(cartId)) throw notFound('Cart');
+  try {
+    const cartId = parse(cartIdSchema, req.params.cartId);
+    const body = parse(addItemSchema, req.body);
+    if (!db.prepare('SELECT id FROM carts WHERE id = ?').get(cartId)) throw notFound('Cart');
 
-  const product = db
-    .prepare('SELECT id, stock, active FROM products WHERE id = ?')
-    .get(body.productId) as { id: number; stock: number; active: number } | undefined;
-  if (!product || !product.active) throw notFound('Product');
+    const product = db
+      .prepare('SELECT id, stock, active FROM products WHERE id = ?')
+      .get(body.productId) as { id: number; stock: number; active: number } | undefined;
+    if (!product || !product.active) throw notFound('Product');
 
-  const existing = db
-    .prepare('SELECT id, qty FROM cart_items WHERE cart_id = ? AND product_id = ?')
-    .get(cartId, body.productId) as { id: number; qty: number } | undefined;
-  const newQty = (existing?.qty ?? 0) + body.qty;
-  if (newQty > product.stock) {
-    throw badRequest(`Only ${product.stock} in stock`, [{ field: 'qty', message: 'Insufficient stock' }]);
+    const existing = db
+      .prepare('SELECT id, qty FROM cart_items WHERE cart_id = ? AND product_id = ?')
+      .get(cartId, body.productId) as { id: number; qty: number } | undefined;
+    const newQty = (existing?.qty ?? 0) + body.qty;
+    if (newQty > product.stock) {
+      throw badRequest(`Only ${product.stock} in stock`, [{ field: 'qty', message: 'Insufficient stock' }]);
+    }
+    if (newQty > 10) throw badRequest('Maximum 10 of each item per order');
+
+    if (existing) {
+      db.prepare('UPDATE cart_items SET qty = ? WHERE id = ?').run(newQty, existing.id);
+    } else {
+      db.prepare('INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)').run(
+        cartId, body.productId, body.qty
+      );
+    }
+    db.prepare("UPDATE carts SET updated_at = datetime('now') WHERE id = ?").run(cartId);
+    cartEvent(res, 'add-success');
+    res.status(201).json({ cart: loadCart(cartId) });
+  } catch (err) {
+    cartEvent(res, 'add-failure');
+    throw err;
   }
-  if (newQty > 10) throw badRequest('Maximum 10 of each item per order');
-
-  if (existing) {
-    db.prepare('UPDATE cart_items SET qty = ? WHERE id = ?').run(newQty, existing.id);
-  } else {
-    db.prepare('INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)').run(
-      cartId, body.productId, body.qty
-    );
-  }
-  db.prepare("UPDATE carts SET updated_at = datetime('now') WHERE id = ?").run(cartId);
-  res.status(201).json({ cart: loadCart(cartId) });
 });
 
 router.patch('/:cartId/items/:itemId', (req, res) => {

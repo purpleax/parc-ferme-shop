@@ -77,17 +77,25 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   response sets an **`X-Auth-Event`** header — `login|register|password-reset` ×
   `attempt|success|failure` — for Fastly NGWAF ATO templated rules), `catalog` (products/categories/search/filter/sort/
   paginate), `images` (serves `server/public/products/*.jpg` real photos, falls back to a
-  deterministic generated SVG; both `Cache-Control: max-age=86400, immutable`), `cart`,
-  `orders` (orders + mock payments: Luhn check, derive brand/last4, **discard card**,
-  decrement stock, clear cart; every payment response sets an **`X-Payment-Event`**
-  header — `payment-attempt` on intent, `payment-success|failure` on confirm — for
-  Fastly NGWAF card-testing CC-VAL rules), `admin` (stats, product CRUD with soft-delete, order
-  management, customers), `misc` (health, newsletter), `giftcards`
+  deterministic generated SVG; both `Cache-Control: max-age=86400, immutable`), `cart`
+  (add-to-cart sets **`X-Cart-Event`** `add-success|failure`), `orders` (orders + mock
+  payments: Luhn check, derive brand/last4, **discard card**, decrement stock, clear cart;
+  order creation sets **`X-Order-Event`** `order-created|order-failed`, and every payment
+  response sets **`X-Payment-Event`** — `payment-attempt` on intent,
+  `payment-success|failure` on confirm — for Fastly NGWAF card-testing CC-VAL rules),
+  `admin` (stats, product CRUD with soft-delete, order management, customers), `misc`
+  (health, newsletter — sets **`X-Newsletter-Event`** `subscribe-success|failure`),
+  `giftcards`
   (`POST /api/gift-cards/check` balance lookup — carding target; sets an
   **`X-Giftcard-Event`** `giftcard-check-success|failure` header for Fastly NGWAF
   GC-VAL rules; redemption is a planned follow-up), `shadow` (honeypot +
   undocumented surface — see below). `helpers.ts` has `mapProduct`,
   `imageUrl` (decides jpg vs svg), `PRODUCT_SELECT`, id/slug helpers.
+- **Outcome headers** — every abuse-prone use case sets one `X-<Domain>-Event` response
+  header (auth/payment/giftcard/order/cart/newsletter) so Fastly rules key off the origin's
+  verdict. Convention: `<domain>-success` before the success response, `<domain>-failure`
+  in a `catch` before rethrow; document in `openapi.ts` + `npm run spec` + add a row to
+  `docs/OUTCOME-HEADERS.md` (the full reference).
 - **`shadow.ts`** (`GET /api/special-offers` honeypot + `/api/v1/orders`,
   `/api/internal/metrics`, `/api/debug/config`) is **intentionally excluded from
   `openapi.ts`** and the README endpoint table — that is what makes Fastly API

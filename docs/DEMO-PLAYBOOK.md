@@ -7,7 +7,9 @@ feature will be demoed once built (design detail lives in
 [DEMO-ENHANCEMENTS.md](DEMO-ENHANCEMENTS.md)).
 
 Companion docs: [README.md](../README.md) (setup, API, curl), [PROJECT-STATUS.md](PROJECT-STATUS.md)
-(current state), [FASTLY-BOT-MANAGEMENT.md](FASTLY-BOT-MANAGEMENT.md) (challenge/ACSD config).
+(current state), [FASTLY-BOT-MANAGEMENT.md](FASTLY-BOT-MANAGEMENT.md) (challenge/ACSD config),
+[OUTCOME-HEADERS.md](OUTCOME-HEADERS.md) (every use case's `X-<Domain>-Event` header → the
+Fastly rule it feeds — the reference for writing WAF rules).
 
 ---
 

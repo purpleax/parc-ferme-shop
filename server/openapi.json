@@ -909,10 +909,22 @@
         },
         "responses": {
           "201": {
-            "description": "Updated cart"
+            "description": "Updated cart (X-Cart-Event: add-success)",
+            "headers": {
+              "X-Cart-Event": {
+                "description": "Add-to-cart outcome signal for Fastly inventory-hoarding/scalping rules",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "add-success",
+                    "add-failure"
+                  ]
+                }
+              }
+            }
           },
           "400": {
-            "description": "Insufficient stock / validation",
+            "description": "Insufficient stock / validation (X-Cart-Event: add-failure)",
             "content": {
               "application/json": {
                 "schema": {
@@ -922,7 +934,7 @@
             }
           },
           "404": {
-            "description": "Cart or product not found",
+            "description": "Cart or product not found (X-Cart-Event: add-failure)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1099,7 +1111,19 @@
         },
         "responses": {
           "201": {
-            "description": "Order created (pending_payment)",
+            "description": "Order created (pending_payment) (X-Order-Event: order-created)",
+            "headers": {
+              "X-Order-Event": {
+                "description": "Order-creation outcome signal (checkout) for Fastly order-fraud/scalping rules",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "order-created",
+                    "order-failed"
+                  ]
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1114,7 +1138,7 @@
             }
           },
           "400": {
-            "description": "Empty cart / stock issue",
+            "description": "Empty cart / stock issue (X-Order-Event: order-failed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1498,10 +1522,32 @@
         },
         "responses": {
           "201": {
-            "description": "Subscribed"
+            "description": "Subscribed (X-Newsletter-Event: subscribe-success)",
+            "headers": {
+              "X-Newsletter-Event": {
+                "description": "Newsletter-signup outcome signal for Fastly signup-spam rules",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "subscribe-success",
+                    "subscribe-failure"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid email (X-Newsletter-Event: subscribe-failure)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Already subscribed",
+            "description": "Already subscribed (X-Newsletter-Event: subscribe-failure)",
             "content": {
               "application/json": {
                 "schema": {

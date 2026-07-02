@@ -92,7 +92,14 @@ export function mapOrder(row: OrderRow, opts: { includeItems?: boolean } = {}) {
   };
 }
 
+// Origin-set outcome signal for order creation (checkout), for Fastly rules
+// targeting order fraud / scalping. Mirrors X-Auth-Event / X-Payment-Event.
+function orderEvent(res: Response, event: string) {
+  res.setHeader('X-Order-Event', event);
+}
+
 ordersRouter.post('/', (req, res) => {
+  try {
   const user = req.user as AuthUser;
   const body = parse(createOrderSchema, req.body);
 
@@ -140,7 +147,12 @@ ordersRouter.post('/', (req, res) => {
   create();
 
   const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(id) as OrderRow;
+  orderEvent(res, 'order-created');
   res.status(201).json({ order: mapOrder(row, { includeItems: true }) });
+  } catch (err) {
+    orderEvent(res, 'order-failed');
+    throw err;
+  }
 });
 
 ordersRouter.get('/', (req, res) => {

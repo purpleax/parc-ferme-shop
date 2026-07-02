@@ -3,8 +3,15 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { conflict } from '../errors.js';
 import { parse } from '../middleware.js';
+import type { Response } from 'express';
 
 const router = Router();
+
+// Origin-set outcome signal for newsletter signup, a bot-attractive form target,
+// for Fastly rules on signup spam. Mirrors X-Auth-Event / X-Payment-Event.
+function newsletterEvent(res: Response, event: string) {
+  res.setHeader('X-Newsletter-Event', event);
+}
 
 const startedAt = Date.now();
 
@@ -25,11 +32,17 @@ const newsletterSchema = z.object({
 });
 
 router.post('/newsletter', (req, res) => {
-  const body = parse(newsletterSchema, req.body);
-  const existing = db.prepare('SELECT id FROM newsletter_subscribers WHERE email = ?').get(body.email);
-  if (existing) throw conflict('ALREADY_SUBSCRIBED', 'This email is already subscribed');
-  db.prepare('INSERT INTO newsletter_subscribers (email) VALUES (?)').run(body.email);
-  res.status(201).json({ subscribed: true, email: body.email });
+  try {
+    const body = parse(newsletterSchema, req.body);
+    const existing = db.prepare('SELECT id FROM newsletter_subscribers WHERE email = ?').get(body.email);
+    if (existing) throw conflict('ALREADY_SUBSCRIBED', 'This email is already subscribed');
+    db.prepare('INSERT INTO newsletter_subscribers (email) VALUES (?)').run(body.email);
+    newsletterEvent(res, 'subscribe-success');
+    res.status(201).json({ subscribed: true, email: body.email });
+  } catch (err) {
+    newsletterEvent(res, 'subscribe-failure');
+    throw err;
+  }
 });
 
 export default router;

@@ -227,11 +227,12 @@ Every auth response carries an **`X-Auth-Event`** header so an edge WAF (Fastly
 NGWAF ATO templated rules) can key off the origin's outcome: `login-success` /
 `login-failure`, `register-success` / `register-failure`, and
 `password-reset-attempt` / `password-reset-success` / `password-reset-failure`.
-The payment flow carries the equivalent **`X-Payment-Event`** header for Fastly's
-card-testing (CC-VAL) rules: `payment-attempt` on `POST /api/payments/intent`, and
-`payment-success` / `payment-failure` on `POST /api/payments/{id}/confirm`. The
-gift-card balance check carries **`X-Giftcard-Event`** (`giftcard-check-success` /
-`giftcard-check-failure`) for the gift-card (GC-VAL) rules.
+Every abuse-prone use case sets a matching outcome header on the same
+`X-<Domain>-Event` convention, so a Fastly rule can key off the origin's verdict:
+`X-Payment-Event` (card testing / CC-VAL), `X-Giftcard-Event` (gift-card / GC-VAL),
+`X-Order-Event` (checkout), `X-Cart-Event` (add-to-cart), and `X-Newsletter-Event`
+(signup spam). **See [docs/OUTCOME-HEADERS.md](docs/OUTCOME-HEADERS.md)** for the full
+table of headers → values → the Fastly rule each feeds.
 
 ### Example curl commands
 

@@ -344,6 +344,12 @@ describe('cart → checkout → payment flow', () => {
     expect(added.status).toBe(201);
     expect(added.body.cart.itemCount).toBe(2);
     expect(added.body.cart.subtotalCents).toBe(2 * 28900);
+    expect(added.headers['x-cart-event']).toBe('add-success');
+
+    // An over-stock add is the abuse outcome — tagged add-failure.
+    const overStock = await request(app).post(`/api/cart/${cartId}/items`).send({ productId, qty: 999 });
+    expect(overStock.status).toBe(400);
+    expect(overStock.headers['x-cart-event']).toBe('add-failure');
   });
 
   it('updates and validates quantities', async () => {
@@ -398,6 +404,7 @@ describe('cart → checkout → payment flow', () => {
     expect(res.body.order.subtotalCents).toBe(28900);
     expect(res.body.order.shippingCents).toBe(0); // free over $250
     expect(res.body.order.taxCents).toBe(Math.round(28900 * 0.08));
+    expect(res.headers['x-order-event']).toBe('order-created');
   });
 
   it('declines the decline test card with a 402', async () => {
@@ -679,12 +686,15 @@ describe('newsletter (bot demo target)', () => {
   it('subscribes a valid email', async () => {
     const res = await request(app).post('/api/newsletter').send({ email: 'bot-demo@example.com' });
     expect(res.status).toBe(201);
+    expect(res.headers['x-newsletter-event']).toBe('subscribe-success');
   });
 
-  it('409s on duplicates and 400s on junk', async () => {
+  it('409s on duplicates and 400s on junk, both tagged subscribe-failure', async () => {
     const dupe = await request(app).post('/api/newsletter').send({ email: 'bot-demo@example.com' });
     expect(dupe.status).toBe(409);
+    expect(dupe.headers['x-newsletter-event']).toBe('subscribe-failure');
     const junk = await request(app).post('/api/newsletter').send({ email: 'not-an-email' });
     expect(junk.status).toBe(400);
+    expect(junk.headers['x-newsletter-event']).toBe('subscribe-failure');
   });
 });

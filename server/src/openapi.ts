@@ -49,6 +49,27 @@ const giftcardEventHeader = {
   },
 };
 
+// Outcome signals for the remaining public abuse-prone actions — one header per
+// use case for Fastly WAF/bot rules, following the X-<Domain>-Event convention.
+const orderEventHeader = {
+  'X-Order-Event': {
+    description: 'Order-creation outcome signal (checkout) for Fastly order-fraud/scalping rules',
+    schema: { type: 'string', enum: ['order-created', 'order-failed'] },
+  },
+};
+const cartEventHeader = {
+  'X-Cart-Event': {
+    description: 'Add-to-cart outcome signal for Fastly inventory-hoarding/scalping rules',
+    schema: { type: 'string', enum: ['add-success', 'add-failure'] },
+  },
+};
+const newsletterEventHeader = {
+  'X-Newsletter-Event': {
+    description: 'Newsletter-signup outcome signal for Fastly signup-spam rules',
+    schema: { type: 'string', enum: ['subscribe-success', 'subscribe-failure'] },
+  },
+};
+
 const productSchema = {
   type: 'object',
   properties: {
@@ -326,7 +347,7 @@ export const openapiSpec = {
         tags: ['Cart'], summary: 'Add a product to the cart',
         parameters: [{ name: 'cartId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
         requestBody: { required: true, ...json({ type: 'object', required: ['productId', 'qty'], properties: { productId: { type: 'integer' }, qty: { type: 'integer', minimum: 1, maximum: 10 } } }) },
-        responses: { '201': { description: 'Updated cart' }, '400': errorResponse('Insufficient stock / validation'), '404': errorResponse('Cart or product not found') },
+        responses: { '201': { description: 'Updated cart (X-Cart-Event: add-success)', headers: cartEventHeader }, '400': errorResponse('Insufficient stock / validation (X-Cart-Event: add-failure)'), '404': errorResponse('Cart or product not found (X-Cart-Event: add-failure)') },
       },
     },
     '/api/cart/{cartId}/items/{itemId}': {
@@ -370,7 +391,7 @@ export const openapiSpec = {
             },
           }),
         },
-        responses: { '201': { description: 'Order created (pending_payment)', ...json({ type: 'object', properties: { order: { $ref: '#/components/schemas/Order' } } }) }, '400': errorResponse('Empty cart / stock issue'), '401': errorResponse('Auth required') },
+        responses: { '201': { description: 'Order created (pending_payment) (X-Order-Event: order-created)', headers: orderEventHeader, ...json({ type: 'object', properties: { order: { $ref: '#/components/schemas/Order' } } }) }, '400': errorResponse('Empty cart / stock issue (X-Order-Event: order-failed)'), '401': errorResponse('Auth required') },
       },
       get: {
         tags: ['Orders'], summary: 'List my orders', security: [{ bearerAuth: [] }],
@@ -454,7 +475,7 @@ export const openapiSpec = {
         tags: ['Marketing'],
         summary: 'Subscribe to the newsletter (bot demo target — rate limiting enforced at the edge)',
         requestBody: { required: true, ...json({ type: 'object', required: ['email'], properties: { email: { type: 'string' } } }) },
-        responses: { '201': { description: 'Subscribed' }, '409': errorResponse('Already subscribed') },
+        responses: { '201': { description: 'Subscribed (X-Newsletter-Event: subscribe-success)', headers: newsletterEventHeader }, '400': errorResponse('Invalid email (X-Newsletter-Event: subscribe-failure)'), '409': errorResponse('Already subscribed (X-Newsletter-Event: subscribe-failure)') },
       },
     },
     '/api/admin/stats': {

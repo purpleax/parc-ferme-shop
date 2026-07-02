@@ -92,24 +92,28 @@ Fastly API Discovery flags them as unknown/undocumented.
 
 ---
 
-## Priority 2 — Gift cards (carding target)
+## Priority 2 — Gift cards (carding target)  ✅ SHIPPED (balance check) · redemption deferred
 
 Classic carding / balance-enumeration target, and Fastly NGWAF ships **templated** rules
 for it (`GC-VAL-ATTEMPT` / `GC-VAL-FAILURE` / `GC-VAL-SUCCESS`) — see the
 `fastly-agent-toolkit:fastly-ngwaf` audit skill.
 
-- **Data:** `gift_cards` table (`code`, `balance_cents`, `active`), seeded with a handful.
-- **Endpoints:**
-  - `POST /api/gift-cards/check` `{ code }` → balance or 404; sets
-    `X-Giftcard-Event: check-attempt` always, plus `-success` / `-failure`.
-  - `POST /api/gift-cards/redeem` (auth) applies balance to an order.
-- **Authenticity:** sell them in the shop — "Parc Fermé Gift Card · the gift of pole
-  position." Redeemable at checkout.
-- **Simulator:** `GiftcardBruteforce` persona rotating plausible-format codes → mostly
-  `check-failure`, occasional `-success`.
-- **Fastly:** NGWAF templated GC-VAL-* rules; velocity of `check-failure` from one source.
+- **Done — data:** `gift_cards` table (`code`, `balance_cents`, `active`) seeded with a
+  handful of `PF-GIFT-XXXX-XXXX` codes ([server/src/seed.ts](../server/src/seed.ts)).
+- **Done — endpoint:** `POST /api/gift-cards/check` `{ code }` → balance (200) or 404;
+  sets `X-Giftcard-Event: giftcard-check-success | giftcard-check-failure` (attempt =
+  any request). Documented in the OpenAPI spec.
+- **Done — UI:** a real customer-facing balance-check page at `/gift-cards` (linked in the
+  footer) — the authentic surface that *is* the carding target.
+- **Done — simulator:** `GiftcardBruteforce` persona (`npm run simulate -- --giftcarding`)
+  rotating codes → mostly `giftcard-check-failure`, the odd `-success`.
+- **Fastly:** NGWAF templated GC-VAL-* rules; velocity of `giftcard-check-failure` from one
+  source. **Demo it:** [DEMO-PLAYBOOK.md → A12](DEMO-PLAYBOOK.md).
 
-**Effort:** M. **Risk:** low (keep codes obviously fake format, e.g. `PF-GIFT-XXXX-XXXX`).
+**Deferred follow-up (redemption):** `POST /api/gift-cards/redeem` applying a balance to an
+order, and selling gift cards as a product redeemable at checkout. Left out deliberately —
+it touches order-total / payment math, and the carding demo above stands complete without
+it. Build as its own increment.
 
 ---
 
@@ -222,8 +226,8 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 
 1. ~~**Honeypot + shadow APIs** (P1)~~ ✅ shipped — two Fastly capabilities for the least effort.
 2. ~~**Payment carding header** (P3)~~ ✅ shipped — one header + persona over existing flow; unlocks CC-VAL-*.
-3. **Gift cards** (P2) ← **next** — the marquee carding demo (GC-VAL-*), plus a real shop feature.
-4. **Limited drop** (P4) — the headline Bot Management showcase.
+3. ~~**Gift cards** (P2)~~ ✅ shipped (balance check / GC-VAL-*) — redemption deferred as a follow-up.
+4. **Limited drop** (P4) ← **next** — the headline Bot Management showcase.
 5. Fill in P5–P9 per the specific demo you're running.
 6. Authenticity polish as time allows — good for the CDN cache story.
 

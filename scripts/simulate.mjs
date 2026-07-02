@@ -26,6 +26,7 @@
  *   --no-admin       skip the admin persona
  *   --no-scraper     skip the scraper/bot persona (honeypot + shadow surface)
  *   --carding        add a card-testing persona (payment carding / CC-VAL demo)
+ *   --giftcarding    add a gift-card brute-force persona (GC-VAL demo)
  *   --verbose        log every request line
  *   --quiet          suppress the periodic status line
  *
@@ -54,6 +55,7 @@ const [DELAY_MIN, DELAY_MAX] = (flag('delay', '500-2000').split('-').map(Number)
 const WITH_ADMIN = !has('no-admin');
 const WITH_SCRAPER = !has('no-scraper');
 const WITH_CARDING = has('carding');
+const WITH_GIFTCARDING = has('giftcarding');
 const VERBOSE = has('verbose');
 const QUIET = has('quiet');
 
@@ -76,6 +78,16 @@ const ADMIN = {
 };
 const SEARCH_TERMS = ['helmet', 'carbon', 'monaco', 'signed', 'race', 'wing', 'scale', 'wheel', 'spa', 'podium'];
 const SORTS = ['featured', 'price_asc', 'price_desc', 'newest', 'rating'];
+// A few seeded gift-card codes so a balance check / brute-force run produces the
+// occasional success signal; the rest of the code space is unknown (→ 404).
+const SEEDED_GIFTCARDS = [
+  'PF-GIFT-7K2M-9QX4',
+  'PF-GIFT-3F8P-1RT6',
+  'PF-GIFT-A2C9-4LM7',
+  'PF-GIFT-8N5V-2WQ1',
+];
+const GC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const gcBlock = () => Array.from({ length: 4 }, () => pick(GC_ALPHABET.split(''))).join('');
 
 // ----------------------------- ansi/util -----------------------------
 
@@ -140,6 +152,7 @@ const CANONICAL = [
   'POST /api/payments/intent',
   'POST /api/payments/:paymentId/confirm',
   'POST /api/newsletter',
+  'POST /api/gift-cards/check',
   'GET /api/admin/stats',
   'GET /api/admin/products',
   'POST /api/admin/products',
@@ -242,6 +255,14 @@ class Shopper {
       if (chance(0.3)) params.set('maxPrice', String(randInt(800, 5000)));
       params.set('page', String(randInt(1, 2)));
       await call(this, 'GET', `/api/products?${params}`, 'GET /api/products');
+      await think();
+    }
+
+    // A shopper occasionally checks a gift-card balance (a real store feature —
+    // and the endpoint the giftcarding persona floods).
+    if (chance(0.25)) {
+      const code = chance(0.5) ? pick(SEEDED_GIFTCARDS) : `PF-GIFT-${gcBlock()}-${gcBlock()}`;
+      await call(this, 'POST', '/api/gift-cards/check', 'POST /api/gift-cards/check', { body: { code } });
       await think();
     }
   }
@@ -617,6 +638,34 @@ class CardFlood {
   }
 }
 
+// ----------------------------- gift-card brute-force persona -----------------------------
+// Hammers the public gift-card balance-check endpoint with rotating codes —
+// almost all unknown (404 / giftcard-check-failure), the odd real one hitting a
+// seeded card (200 / giftcard-check-success). That failure stream with a rare
+// success is the pattern Fastly NGWAF GC-VAL rules watch for. No auth needed.
+
+function giftcardCode() {
+  if (chance(0.12)) return pick(SEEDED_GIFTCARDS); // occasional real hit
+  return `PF-GIFT-${gcBlock()}-${gcBlock()}`; // almost always unknown → 404
+}
+
+class GiftcardBruteforce {
+  constructor(id) {
+    this.name = `giftcarder-${id}`;
+    this.token = null;
+  }
+
+  async session() {
+    const guesses = randInt(8, 20);
+    for (let i = 0; i < guesses; i++) {
+      await call(this, 'POST', '/api/gift-cards/check', 'POST /api/gift-cards/check', {
+        body: { code: giftcardCode() },
+      });
+      await sleep(randInt(30, 180)); // fast, bot-like
+    }
+  }
+}
+
 // ----------------------------- runner -----------------------------
 
 let running = true;
@@ -730,7 +779,7 @@ const health = await preflight();
 console.log(c.bold(`\nParc Fermé traffic simulator → ${BASE}`));
 console.log(
   c.dim(
-    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''} · ` +
+    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''} · ` +
       (LOOPS !== null ? `${LOOPS} session(s) each` : `${DURATION_MS / 1000}s`) +
       ` · think ${DELAY_MIN}-${DELAY_MAX}ms`
   )
@@ -743,6 +792,7 @@ const actors = Array.from({ length: USERS }, (_, i) => new Shopper(i + 1));
 if (WITH_ADMIN) actors.push(new Admin());
 if (WITH_SCRAPER) actors.push(new Scraper(1));
 if (WITH_CARDING) actors.push(new CardFlood(1));
+if (WITH_GIFTCARDING) actors.push(new GiftcardBruteforce(1));
 
 await Promise.all(actors.map((a) => runActor(a)));
 

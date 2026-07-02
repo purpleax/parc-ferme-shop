@@ -51,7 +51,7 @@ per demo.
 | A9 | WAF injection & authz basics | ✅ | NGWAF / WAF | Injection payloads at search/inputs; 403 authz boundary |
 | A10 | Logging & request tracing | ✅ | Observability / SIEM | JSON access log + `X-Request-Id` end to end |
 | A11 | Payment carding (CC-VAL-*) | ✅ | NGWAF templates | `X-Payment-Event` header + `--carding` persona flood the confirm endpoint |
-| B1 | Gift-card carding (GC-VAL-*) | ⛔ planned | NGWAF templates | See [roadmap P2](DEMO-ENHANCEMENTS.md) |
+| A12 | Gift-card carding (GC-VAL-*) | ✅ | NGWAF templates | `X-Giftcard-Event` header + `--giftcarding` persona flood the balance check |
 | B3 | Limited "drop" bot rush | ⛔ planned | Bot Management | Roadmap P4 |
 | B4 | Promo-code brute force | ⛔ planned | NGWAF / rate limit | Roadmap P5 |
 | B5 | Review spam / XSS sink | ⛔ planned | WAF | Roadmap P6 |
@@ -305,6 +305,30 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   found. One header, 1:1 with the templated CC-VAL signals — same pattern as the auth ATO
   signals."* (Gift-card carding, roadmap B1/P2, adds the `GC-VAL-*` equivalent.)
 
+## A12 · Gift-card carding (balance enumeration / GC-VAL-*)
+
+- **Demonstrates:** gift-card balance enumeration — bots guessing card codes against a
+  public balance-check endpoint, mostly failing with the occasional valid hit (a live card
+  with money on it).
+- **Setup:** behind Fastly NGWAF with the gift-card (GC-VAL) templated rules enabled.
+- **Run:**
+  ```bash
+  npm run simulate -- --giftcarding --duration 120
+  # or by hand:
+  curl -sI -X POST http://localhost:4000/api/gift-cards/check \
+    -H 'content-type: application/json' -d '{"code":"PF-GIFT-7K2M-9QX4"}' | grep -i x-giftcard-event
+  #   valid code → giftcard-check-success (200 + balance) ; unknown → giftcard-check-failure (404)
+  ```
+  There's also a real customer-facing page at **`/gift-cards`** (linked in the footer) — the
+  authentic surface a human uses, and exactly what the persona floods.
+- **Show in Fastly:** GC-VAL signals (`GC-VAL-ATTEMPT`, `GC-VAL-FAILURE`, `GC-VAL-SUCCESS`)
+  and the check-failure rate per source IP. Ask Claude: *"run `ngwaf_get_top_signals`"*.
+- **Talk track:** *"Same pattern as the auth and payment signals — the origin reports the
+  outcome of every balance check, so the edge sees a wall of failures from one source with
+  a rare success. That success is the money shot: a valid, funded card the attacker just
+  found by guessing."* (Redemption at checkout is a planned follow-up — see
+  [DEMO-ENHANCEMENTS P2](DEMO-ENHANCEMENTS.md).)
+
 ---
 
 # Part B — Roadmap demos (planned, not yet built)
@@ -316,7 +340,7 @@ the Fastly control it feeds. Sketch of the eventual demo for each:
 
 | Roadmap | Demo once built | Fastly control | Simulator persona |
 |---|---|---|---|
-| **P2 · Gift cards** | Brute-force gift-card balance checks → `X-Giftcard-Event` failure spike | NGWAF templated `GC-VAL-ATTEMPT/FAILURE/SUCCESS` | `GiftcardBruteforce` |
+| ~~P2 · Gift cards~~ | ✅ shipped (balance check) — see [A12](#a12--gift-card-carding-balance-enumeration--gc-val-); redemption deferred | NGWAF templated `GC-VAL-*` | `GiftcardBruteforce` |
 | ~~P3 · Payment carding~~ | ✅ shipped — see [A11](#a11--payment-carding-card-testing--cc-val-) | NGWAF templated `CC-VAL-*` | `CardFlood` |
 | **P4 · Limited drop** | Bot rush at drop time vs. a real buyer getting through the challenge | Bot Management challenge | `DropBot` |
 | **P5 · Promo codes** | High-cardinality code guessing → `X-Promo-Event` failures | Rate limiting / ATO-style | `PromoBrute` |
@@ -325,8 +349,8 @@ the Fastly control it feeds. Sketch of the eventual demo for each:
 | **P8 · Order tracking** | Sequential order-ID enumeration → 404 burst | NGWAF / rate limit | `Enumerator` |
 | **P9 · Contact form** | Injection payloads at free-text fields | WAF injection | `attacker` |
 
-**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 (next) → P4 → the rest per
-demo. When one ships, move its row up into Part A with the concrete commands.
+**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 (next) → the rest
+per demo. When one ships, move its row up into Part A with the concrete commands.
 
 ---
 
@@ -349,6 +373,7 @@ admin password comes from `ADMIN_PASSWORD` or is random-generated on first seed.
 | `--no-admin` | off | Skip the admin persona |
 | `--no-scraper` | off | Skip the scraper/honeypot persona |
 | `--carding` | off | Add the card-testing persona (A11 / CC-VAL demo) |
+| `--giftcarding` | off | Add the gift-card brute-force persona (A12 / GC-VAL demo) |
 | `--verbose` / `--quiet` | off | Per-request lines / suppress status line |
 
 **Key env vars:** `RESET_TEST_DOMAIN` (A7), `VITE_FASTLY_CHALLENGE_FILE` (A4),

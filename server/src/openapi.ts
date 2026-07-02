@@ -40,6 +40,15 @@ const paymentEventHeader = {
   },
 };
 
+// Origin-set header the Fastly NGWAF gift-card (GC-VAL) templated rules key off:
+// the outcome of a gift-card balance check.
+const giftcardEventHeader = {
+  'X-Giftcard-Event': {
+    description: 'Gift-card check outcome signal consumed by Fastly NGWAF GC-VAL rules',
+    schema: { type: 'string', enum: ['giftcard-check-success', 'giftcard-check-failure'] },
+  },
+};
+
 const productSchema = {
   type: 'object',
   properties: {
@@ -410,6 +419,34 @@ export const openapiSpec = {
           }),
         },
         responses: { '200': { description: 'Payment succeeded (X-Payment-Event: payment-success)', headers: paymentEventHeader }, '402': errorResponse('Payment declined (X-Payment-Event: payment-failure)'), '400': errorResponse('Invalid card (X-Payment-Event: payment-failure)') },
+      },
+    },
+    '/api/gift-cards/check': {
+      post: {
+        tags: ['Gift cards'],
+        summary: 'Check a gift-card balance (carding demo target)',
+        description:
+          'Returns the balance for a valid code, 404 for an unknown/inactive one. Sets X-Giftcard-Event (giftcard-check-success|failure) for Fastly NGWAF GC-VAL templated rules.',
+        requestBody: {
+          required: true,
+          ...json({ type: 'object', required: ['code'], properties: { code: { type: 'string', example: 'PF-GIFT-7K2M-9QX4' } } }),
+        },
+        responses: {
+          '200': {
+            description: 'Valid gift card (X-Giftcard-Event: giftcard-check-success)',
+            headers: giftcardEventHeader,
+            ...json({
+              type: 'object',
+              properties: {
+                valid: { type: 'boolean' },
+                code: { type: 'string' },
+                balanceCents: { type: 'integer' },
+              },
+            }),
+          },
+          '400': errorResponse('Malformed code'),
+          '404': errorResponse('Unknown gift card (X-Giftcard-Event: giftcard-check-failure)'),
+        },
       },
     },
     '/api/newsletter': {

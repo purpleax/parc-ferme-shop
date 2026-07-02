@@ -217,6 +217,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `POST /api/payments/intent` | JWT | Create mock payment intent |
 | `POST /api/payments/{id}/confirm` | JWT | Confirm with mock card (402 on decline) |
 | `POST /api/newsletter` | — | Subscribe (bot demo target — rate limited at the edge) |
+| `POST /api/gift-cards/check` | — | Check a gift-card balance (carding demo target) |
 | `GET /api/admin/stats` | admin | Dashboard metrics |
 | `GET/POST /api/admin/products` · `PUT/DELETE /api/admin/products/{id}` | admin | Product management (soft delete) |
 | `GET /api/admin/orders[?status=]` · `GET/PATCH /api/admin/orders/{id}` | admin | Order viewing + status updates |
@@ -228,7 +229,9 @@ NGWAF ATO templated rules) can key off the origin's outcome: `login-success` /
 `password-reset-attempt` / `password-reset-success` / `password-reset-failure`.
 The payment flow carries the equivalent **`X-Payment-Event`** header for Fastly's
 card-testing (CC-VAL) rules: `payment-attempt` on `POST /api/payments/intent`, and
-`payment-success` / `payment-failure` on `POST /api/payments/{id}/confirm`.
+`payment-success` / `payment-failure` on `POST /api/payments/{id}/confirm`. The
+gift-card balance check carries **`X-Giftcard-Event`** (`giftcard-check-success` /
+`giftcard-check-failure`) for the gift-card (GC-VAL) rules.
 
 ### Example curl commands
 
@@ -326,8 +329,13 @@ form (no semicolon) so it's exported to the process.
 | `--no-admin` | off | Skip the admin persona |
 | `--no-scraper` | off | Skip the scraper/bot persona (honeypot + shadow surface) |
 | `--carding` | off | Add a card-testing persona (payment carding / CC-VAL demo) |
+| `--giftcarding` | off | Add a gift-card brute-force persona (GC-VAL demo) |
 | `--verbose` | off | Log every request line |
 | `--quiet` | off | Suppress the periodic status line |
+
+The `--giftcarding` persona floods `POST /api/gift-cards/check` with rotating
+`PF-GIFT-XXXX-XXXX` codes — almost all unknown (404 / `giftcard-check-failure`), the
+odd seeded one hitting a real card (200 / `giftcard-check-success`).
 
 The `--carding` persona authenticates, stands up one pending order, then floods
 `POST /api/payments/{id}/confirm` with rotating card numbers — mostly declines and

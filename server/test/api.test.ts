@@ -614,6 +614,34 @@ describe('admin', () => {
   });
 });
 
+describe('gift cards (carding target)', () => {
+  it('returns the balance and a success signal for a valid code', async () => {
+    const res = await request(app).post('/api/gift-cards/check').send({ code: 'PF-GIFT-7K2M-9QX4' });
+    expect(res.status).toBe(200);
+    expect(res.body.valid).toBe(true);
+    expect(res.body.balanceCents).toBe(5000);
+    expect(res.headers['x-giftcard-event']).toBe('giftcard-check-success');
+  });
+
+  it('normalises lower-case input to the stored code', async () => {
+    const res = await request(app).post('/api/gift-cards/check').send({ code: 'pf-gift-3f8p-1rt6' });
+    expect(res.status).toBe(200);
+    expect(res.body.code).toBe('PF-GIFT-3F8P-1RT6');
+  });
+
+  it('404s with a failure signal for an unknown code', async () => {
+    const res = await request(app).post('/api/gift-cards/check').send({ code: 'PF-GIFT-0000-0000' });
+    expect(res.status).toBe(404);
+    expect(res.headers['x-giftcard-event']).toBe('giftcard-check-failure');
+  });
+
+  it('rejects a malformed code with a 400', async () => {
+    const res = await request(app).post('/api/gift-cards/check').send({ code: 'nope!' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
 describe('honeypot & shadow surface', () => {
   it('serves the honeypot with a marker header', async () => {
     const res = await request(app).get('/api/special-offers');

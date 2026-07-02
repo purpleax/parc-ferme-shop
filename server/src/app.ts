@@ -20,6 +20,7 @@ import cartRouter from './routes/cart.js';
 import { ordersRouter, paymentsRouter } from './routes/orders.js';
 import adminRouter from './routes/admin.js';
 import miscRouter from './routes/misc.js';
+import giftcardsRouter from './routes/giftcards.js';
 import shadowRouter from './routes/shadow.js';
 
 export function createApp() {
@@ -51,6 +52,7 @@ export function createApp() {
   app.use('/api/orders', ordersRouter);
   app.use('/api/payments', paymentsRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/gift-cards', giftcardsRouter);
 
   // Honeypot + shadow surface — real routes deliberately absent from the
   // OpenAPI spec (see routes/shadow.ts). Mounted last, before the 404.

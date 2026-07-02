@@ -109,6 +109,7 @@ export function seedDatabase(db: Db) {
       DELETE FROM cart_items; DELETE FROM carts;
       DELETE FROM products; DELETE FROM categories;
       DELETE FROM users; DELETE FROM newsletter_subscribers;
+      DELETE FROM gift_cards;
     `);
     try {
       db.exec('DELETE FROM sqlite_sequence');
@@ -200,10 +201,27 @@ export function seedDatabase(db: Db) {
   });
   seedOrders();
 
+  // Gift cards — a small book of valid codes for the balance-check demo. Codes
+  // use an obviously-fictional PF-GIFT-XXXX-XXXX format. The bulk of real codes
+  // are unknown, so a brute-force check mostly 404s (the carding signal); these
+  // are the occasional hits.
+  const insertGiftCard = db.prepare(
+    'INSERT INTO gift_cards (code, balance_cents, active) VALUES (?, ?, ?)'
+  );
+  const giftCards: [string, number, number][] = [
+    ['PF-GIFT-7K2M-9QX4', 5000, 1],
+    ['PF-GIFT-3F8P-1RT6', 10000, 1],
+    ['PF-GIFT-A2C9-4LM7', 2500, 1],
+    ['PF-GIFT-8N5V-2WQ1', 25000, 1],
+    ['PF-GIFT-6J3H-7YB8', 0, 1], // spent — a valid code with a zero balance
+  ];
+  for (const [code, balance, active] of giftCards) insertGiftCard.run(code, balance, active);
+
   return {
     categories: categories.length,
     products: products.length,
     users: 2 + extraCustomers.length,
     orders: demoOrders.length,
+    giftCards: giftCards.length,
   };
 }

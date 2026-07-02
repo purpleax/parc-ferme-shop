@@ -82,7 +82,10 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   decrement stock, clear cart; every payment response sets an **`X-Payment-Event`**
   header — `payment-attempt` on intent, `payment-success|failure` on confirm — for
   Fastly NGWAF card-testing CC-VAL rules), `admin` (stats, product CRUD with soft-delete, order
-  management, customers), `misc` (health, newsletter), `shadow` (honeypot +
+  management, customers), `misc` (health, newsletter), `giftcards`
+  (`POST /api/gift-cards/check` balance lookup — carding target; sets an
+  **`X-Giftcard-Event`** `giftcard-check-success|failure` header for Fastly NGWAF
+  GC-VAL rules; redemption is a planned follow-up), `shadow` (honeypot +
   undocumented surface — see below). `helpers.ts` has `mapProduct`,
   `imageUrl` (decides jpg vs svg), `PRODUCT_SELECT`, id/slug helpers.
 - **`shadow.ts`** (`GET /api/special-offers` honeypot + `/api/v1/orders`,

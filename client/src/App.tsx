@@ -14,6 +14,7 @@ import { OrderConfirmation } from './pages/OrderConfirmation';
 import { AccountOrders } from './pages/AccountOrders';
 import { Login, Register, ForgotPassword, ResetPassword } from './pages/Auth';
 import { Information } from './pages/Information';
+import { GiftCards } from './pages/GiftCards';
 import { About } from './pages/About';
 import { NotFound } from './pages/NotFound';
 import { AdminLayout } from './pages/admin/AdminLayout';
@@ -75,6 +76,7 @@ export default function App() {
                   }
                 />
                 <Route path="/information" element={<Information />} />
+                <Route path="/gift-cards" element={<GiftCards />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />

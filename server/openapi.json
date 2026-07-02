@@ -1389,6 +1389,89 @@
         }
       }
     },
+    "/api/gift-cards/check": {
+      "post": {
+        "tags": [
+          "Gift cards"
+        ],
+        "summary": "Check a gift-card balance (carding demo target)",
+        "description": "Returns the balance for a valid code, 404 for an unknown/inactive one. Sets X-Giftcard-Event (giftcard-check-success|failure) for Fastly NGWAF GC-VAL templated rules.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "example": "PF-GIFT-7K2M-9QX4"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Valid gift card (X-Giftcard-Event: giftcard-check-success)",
+            "headers": {
+              "X-Giftcard-Event": {
+                "description": "Gift-card check outcome signal consumed by Fastly NGWAF GC-VAL rules",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "giftcard-check-success",
+                    "giftcard-check-failure"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "balanceCents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown gift card (X-Giftcard-Event: giftcard-check-failure)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/newsletter": {
       "post": {
         "tags": [

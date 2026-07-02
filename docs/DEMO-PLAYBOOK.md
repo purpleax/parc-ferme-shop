@@ -56,7 +56,6 @@ per demo.
 | A12 | Gift-card carding (GC-VAL-*) | ✅ | NGWAF templates | `X-Giftcard-Event` header + `--giftcarding` persona flood the balance check |
 | A13 | Limited "drop" bot rush | ✅ | Bot Management | Challenge-gated add-to-cart on a limited drop + `--drop` sniping persona |
 | A14 | Promo-code brute-forcing | ✅ | Rate limiting / velocity | `X-Promo-Event` header + `--promo` persona guess codes at the validation endpoint |
-| B4 | Promo-code brute force | ⛔ planned | NGWAF / rate limit | Roadmap P5 |
 | B5 | Review spam / XSS sink | ⛔ planned | WAF | Roadmap P6 |
 | B6 | Search-autocomplete velocity | ⛔ planned | Rate limiting | Roadmap P7 |
 | B7 | Order-ID enumeration | ⛔ planned | NGWAF / rate limit | Roadmap P8 |

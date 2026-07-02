@@ -623,17 +623,31 @@ describe('admin', () => {
 
 describe('gift cards (carding target)', () => {
   it('returns the balance and a success signal for a valid code', async () => {
-    const res = await request(app).post('/api/gift-cards/check').send({ code: 'PF-GIFT-7K2M-9QX4' });
+    const res = await request(app).post('/api/gift-cards/check').send({ code: 'PF-GIFT-FULL-0250' });
     expect(res.status).toBe(200);
     expect(res.body.valid).toBe(true);
-    expect(res.body.balanceCents).toBe(5000);
+    expect(res.body.balanceCents).toBe(25000);
     expect(res.headers['x-giftcard-event']).toBe('giftcard-check-success');
   });
 
   it('normalises lower-case input to the stored code', async () => {
-    const res = await request(app).post('/api/gift-cards/check').send({ code: 'pf-gift-3f8p-1rt6' });
+    const res = await request(app).post('/api/gift-cards/check').send({ code: 'pf-gift-gold-0100' });
     expect(res.status).toBe(200);
-    expect(res.body.code).toBe('PF-GIFT-3F8P-1RT6');
+    expect(res.body.code).toBe('PF-GIFT-GOLD-0100');
+  });
+
+  it('accepts an out-of-credit card with a zero balance', async () => {
+    const res = await request(app).post('/api/gift-cards/check').send({ code: 'PF-GIFT-ZERO-0000' });
+    expect(res.status).toBe(200);
+    expect(res.body.balanceCents).toBe(0);
+    expect(res.headers['x-giftcard-event']).toBe('giftcard-check-success');
+  });
+
+  it('denies a voided card with a distinct 409 + failure signal', async () => {
+    const res = await request(app).post('/api/gift-cards/check').send({ code: 'PF-GIFT-VOID-0000' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('GIFT_CARD_VOID');
+    expect(res.headers['x-giftcard-event']).toBe('giftcard-check-failure');
   });
 
   it('404s with a failure signal for an unknown code', async () => {
@@ -664,7 +678,7 @@ describe('gift cards (carding target)', () => {
     const intent = await request(app)
       .post('/api/payments/intent')
       .set('Authorization', `Bearer ${customerToken}`)
-      .send({ orderId: order.body.order.id, giftCardCode: 'PF-GIFT-3F8P-1RT6' }); // $100 balance
+      .send({ orderId: order.body.order.id, giftCardCode: 'PF-GIFT-GOLD-0100' }); // $100 balance
     expect(intent.status).toBe(201);
     expect(intent.body.payment.amountCents).toBe(Math.max(0, total - 10000));
 

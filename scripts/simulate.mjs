@@ -81,10 +81,9 @@ const SORTS = ['featured', 'price_asc', 'price_desc', 'newest', 'rating'];
 // A few seeded gift-card codes so a balance check / brute-force run produces the
 // occasional success signal; the rest of the code space is unknown (→ 404).
 const SEEDED_GIFTCARDS = [
-  'PF-GIFT-7K2M-9QX4',
-  'PF-GIFT-3F8P-1RT6',
-  'PF-GIFT-A2C9-4LM7',
-  'PF-GIFT-8N5V-2WQ1',
+  'PF-GIFT-FULL-0250',
+  'PF-GIFT-GOLD-0100',
+  'PF-GIFT-MINI-0025',
 ];
 const GC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const gcBlock = () => Array.from({ length: 4 }, () => pick(GC_ALPHABET.split(''))).join('');

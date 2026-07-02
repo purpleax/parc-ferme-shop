@@ -62,6 +62,22 @@ Then open:
 Any **future** expiry and any 3–4 digit CVC. Card data is Luhn-validated, used to
 derive brand + last4, and **immediately discarded** — it is never stored or logged.
 
+### Test gift cards (mock)
+
+The last four digits encode the dollar balance. Check a balance at `/gift-cards`, or
+apply one at checkout (it's subtracted from the amount charged).
+
+| Code | Result |
+|---|---|
+| `PF-GIFT-FULL-0250` | Valid · $250.00 balance |
+| `PF-GIFT-GOLD-0100` | Valid · $100.00 balance |
+| `PF-GIFT-MINI-0025` | Valid · $25.00 balance |
+| `PF-GIFT-ZERO-0000` | Valid but out of credit ($0.00) |
+| `PF-GIFT-VOID-0000` | Denied — voided card (HTTP 409) |
+
+Any other `PF-GIFT-…` code is unknown (HTTP 404). Balances are static (never
+decremented) — the cards are reusable by design.
+
 ---
 
 ## 1. Architecture

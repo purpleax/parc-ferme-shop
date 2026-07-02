@@ -201,19 +201,19 @@ export function seedDatabase(db: Db) {
   });
   seedOrders();
 
-  // Gift cards — a small book of valid codes for the balance-check demo. Codes
-  // use an obviously-fictional PF-GIFT-XXXX-XXXX format. The bulk of real codes
-  // are unknown, so a brute-force check mostly 404s (the carding signal); these
-  // are the occasional hits.
+  // Gift cards — documented test codes with distinct outcomes, mirroring the
+  // test credit cards. The last four digits encode the dollar balance. Everything
+  // else in the PF-GIFT-XXXX-XXXX space is unknown, so a brute-force check mostly
+  // 404s (the carding signal); these are the known hits.
   const insertGiftCard = db.prepare(
     'INSERT INTO gift_cards (code, balance_cents, active) VALUES (?, ?, ?)'
   );
   const giftCards: [string, number, number][] = [
-    ['PF-GIFT-7K2M-9QX4', 5000, 1],
-    ['PF-GIFT-3F8P-1RT6', 10000, 1],
-    ['PF-GIFT-A2C9-4LM7', 2500, 1],
-    ['PF-GIFT-8N5V-2WQ1', 25000, 1],
-    ['PF-GIFT-6J3H-7YB8', 0, 1], // spent — a valid code with a zero balance
+    ['PF-GIFT-FULL-0250', 25000, 1], // valid, $250.00
+    ['PF-GIFT-GOLD-0100', 10000, 1], // valid, $100.00
+    ['PF-GIFT-MINI-0025', 2500, 1],  // valid, $25.00
+    ['PF-GIFT-ZERO-0000', 0, 1],     // valid but out of credit ($0.00)
+    ['PF-GIFT-VOID-0000', 0, 0],     // denied — voided/inactive card
   ];
   for (const [code, balance, active] of giftCards) insertGiftCard.run(code, balance, active);
 

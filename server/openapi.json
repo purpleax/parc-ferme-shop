@@ -1261,7 +1261,7 @@
                   },
                   "giftCardCode": {
                     "type": "string",
-                    "example": "PF-GIFT-7K2M-9QX4",
+                    "example": "PF-GIFT-FULL-0250",
                     "description": "Optional mock gift card — its balance is subtracted from the amount charged (capped at the order total)."
                   }
                 }
@@ -1424,7 +1424,7 @@
           "Gift cards"
         ],
         "summary": "Check a gift-card balance (carding demo target)",
-        "description": "Returns the balance for a valid code, 404 for an unknown/inactive one. Sets X-Giftcard-Event (giftcard-check-success|failure) for Fastly NGWAF GC-VAL templated rules.",
+        "description": "Returns the balance for a valid code, 404 for an unknown one, 409 for a known-but-voided one. Sets X-Giftcard-Event (giftcard-check-success|failure) for Fastly NGWAF GC-VAL templated rules. Test codes: PF-GIFT-FULL-0250 ($250) · PF-GIFT-GOLD-0100 ($100) · PF-GIFT-MINI-0025 ($25) · PF-GIFT-ZERO-0000 (out of credit) · PF-GIFT-VOID-0000 (denied).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1437,7 +1437,7 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "example": "PF-GIFT-7K2M-9QX4"
+                    "example": "PF-GIFT-FULL-0250"
                   }
                 }
               }
@@ -1490,6 +1490,16 @@
           },
           "404": {
             "description": "Unknown gift card (X-Giftcard-Event: giftcard-check-failure)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Voided gift card (X-Giftcard-Event: giftcard-check-failure)",
             "content": {
               "application/json": {
                 "schema": {

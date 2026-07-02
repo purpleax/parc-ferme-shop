@@ -408,7 +408,7 @@ export const openapiSpec = {
     '/api/payments/intent': {
       post: {
         tags: ['Payments'], summary: 'Create a mock payment intent for an order', security: [{ bearerAuth: [] }],
-        requestBody: { required: true, ...json({ type: 'object', required: ['orderId'], properties: { orderId: { type: 'string', example: 'PF-1A7F2K' }, giftCardCode: { type: 'string', example: 'PF-GIFT-7K2M-9QX4', description: 'Optional mock gift card — its balance is subtracted from the amount charged (capped at the order total).' } } }) },
+        requestBody: { required: true, ...json({ type: 'object', required: ['orderId'], properties: { orderId: { type: 'string', example: 'PF-1A7F2K' }, giftCardCode: { type: 'string', example: 'PF-GIFT-FULL-0250', description: 'Optional mock gift card — its balance is subtracted from the amount charged (capped at the order total).' } } }) },
         responses: { '201': { description: 'Payment intent — amountCents is the charge after any gift-card credit (X-Payment-Event: payment-attempt)', headers: paymentEventHeader }, '400': errorResponse('Order not payable / invalid gift card'), '404': errorResponse('Order not found') },
       },
     },
@@ -447,10 +447,10 @@ export const openapiSpec = {
         tags: ['Gift cards'],
         summary: 'Check a gift-card balance (carding demo target)',
         description:
-          'Returns the balance for a valid code, 404 for an unknown/inactive one. Sets X-Giftcard-Event (giftcard-check-success|failure) for Fastly NGWAF GC-VAL templated rules.',
+          'Returns the balance for a valid code, 404 for an unknown one, 409 for a known-but-voided one. Sets X-Giftcard-Event (giftcard-check-success|failure) for Fastly NGWAF GC-VAL templated rules. Test codes: PF-GIFT-FULL-0250 ($250) · PF-GIFT-GOLD-0100 ($100) · PF-GIFT-MINI-0025 ($25) · PF-GIFT-ZERO-0000 (out of credit) · PF-GIFT-VOID-0000 (denied).',
         requestBody: {
           required: true,
-          ...json({ type: 'object', required: ['code'], properties: { code: { type: 'string', example: 'PF-GIFT-7K2M-9QX4' } } }),
+          ...json({ type: 'object', required: ['code'], properties: { code: { type: 'string', example: 'PF-GIFT-FULL-0250' } } }),
         },
         responses: {
           '200': {
@@ -467,6 +467,7 @@ export const openapiSpec = {
           },
           '400': errorResponse('Malformed code'),
           '404': errorResponse('Unknown gift card (X-Giftcard-Event: giftcard-check-failure)'),
+          '409': errorResponse('Voided gift card (X-Giftcard-Event: giftcard-check-failure)'),
         },
       },
     },

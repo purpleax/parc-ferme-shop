@@ -318,7 +318,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   npm run simulate -- --giftcarding --duration 120
   # or by hand:
   curl -sI -X POST http://localhost:4000/api/gift-cards/check \
-    -H 'content-type: application/json' -d '{"code":"PF-GIFT-7K2M-9QX4"}' | grep -i x-giftcard-event
+    -H 'content-type: application/json' -d '{"code":"PF-GIFT-FULL-0250"}' | grep -i x-giftcard-event
   #   valid code → giftcard-check-success (200 + balance) ; unknown → giftcard-check-failure (404)
   ```
   There's also a real customer-facing page at **`/gift-cards`** (linked in the footer) — the

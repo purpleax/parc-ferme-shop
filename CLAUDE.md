@@ -43,7 +43,9 @@ do require a running server (`API_URL` env overrides the base URL).
   (gitignored). `npm run seed` resets to pristine demo data.
 - Demo accounts (**dev/test only**): admin `admin@parcferme.dev` / `Admin123!`, customer
   `ava@demo.dev` / `Customer123!`. Test cards: `4242…4242` succeeds, `4000…0002` declines,
-  `4000…9995` insufficient funds.
+  `4000…9995` insufficient funds. Test gift cards (last 4 = balance): `PF-GIFT-FULL-0250`
+  ($250), `PF-GIFT-GOLD-0100` ($100), `PF-GIFT-MINI-0025` ($25), `PF-GIFT-ZERO-0000`
+  (out of credit), `PF-GIFT-VOID-0000` (denied/409); other `PF-GIFT-…` → 404.
 - **Production secrets**: `JWT_SECRET` is **required** in production (`NODE_ENV=production`) —
   the app refuses to boot without a unique 32+ char value (repo defaults are blocklisted), and
   JWTs are pinned to `HS256`. The seeded admin password comes from `ADMIN_PASSWORD`, or is

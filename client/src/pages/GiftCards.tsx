@@ -69,6 +69,15 @@ export function GiftCards() {
             {error}
           </div>
         )}
+
+        <div className="mt-6 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-xs leading-relaxed text-muted">
+          <span className="font-semibold text-snow">Demo codes:</span>{' '}
+          <span className="font-mono">PF-GIFT-FULL-0250</span> ($250) ·{' '}
+          <span className="font-mono">PF-GIFT-GOLD-0100</span> ($100) ·{' '}
+          <span className="font-mono">PF-GIFT-MINI-0025</span> ($25) ·{' '}
+          <span className="font-mono">PF-GIFT-ZERO-0000</span> (out of credit) ·{' '}
+          <span className="font-mono">PF-GIFT-VOID-0000</span> (denied)
+        </div>
       </div>
     </div>
   );

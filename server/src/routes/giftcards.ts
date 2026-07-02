@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
-import { notFound } from '../errors.js';
+import { conflict, notFound } from '../errors.js';
 import { parse } from '../middleware.js';
 import type { Response } from 'express';
 
@@ -37,9 +37,15 @@ router.post('/check', (req, res) => {
     .prepare('SELECT code, balance_cents, active FROM gift_cards WHERE code = ?')
     .get(code) as { code: string; balance_cents: number; active: number } | undefined;
 
-  if (!card || !card.active) {
+  if (!card) {
     giftcardEvent(res, 'giftcard-check-failure');
     throw notFound('Gift card');
+  }
+  if (!card.active) {
+    // A known-but-voided card is a distinct "denied" outcome (like a declined
+    // test credit card), separate from an unknown code.
+    giftcardEvent(res, 'giftcard-check-failure');
+    throw conflict('GIFT_CARD_VOID', 'This gift card has been voided and can no longer be used');
   }
 
   giftcardEvent(res, 'giftcard-check-success');

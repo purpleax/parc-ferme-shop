@@ -358,6 +358,12 @@ export function Checkout() {
                   </div>
                 )}
                 {giftError && <p className="mt-2 text-xs text-terracotta">{giftError}</p>}
+                {!gift && (
+                  <p className="mt-2 text-xs text-muted">
+                    Try <span className="font-mono">PF-GIFT-FULL-0250</span> ($250) or{' '}
+                    <span className="font-mono">PF-GIFT-GOLD-0100</span> ($100).
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-4 pt-2">

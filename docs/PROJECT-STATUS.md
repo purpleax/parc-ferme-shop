@@ -22,7 +22,7 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 (roadmap) and [`DEMO-PLAYBOOK.md`](DEMO-PLAYBOOK.md) (how to run each). **Shipped so far:**
 
 - **Outcome headers** — every abuse-prone use case sets an `X-<Domain>-Event` response
-  header for Fastly rules (auth/payment/giftcard/promo/order/cart/newsletter). Full table:
+  header for Fastly rules (auth/payment/giftcard/promo/review/order/cart/newsletter). Full table:
   [`OUTCOME-HEADERS.md`](OUTCOME-HEADERS.md).
 - **P1 — Honeypot + shadow APIs** — `GET /api/special-offers` (honeypot, `X-Trap`) +
   undocumented routes for API Discovery; `robots.txt` bait; scraper persona.
@@ -35,9 +35,12 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 - **P5 — Promo codes** — `POST /api/checkout/promo` validation (`X-Promo-Event`) + apply
   at checkout; documented test codes (`PITSTOP10`, `DRS15`, `BOXBOX`, `PODIUM25`,
   `GRIDGONE`); `--promo` brute-force persona.
+- **P6 — Product reviews** — `GET/POST /api/products/:slug/reviews` UGC (`X-Review-Event`);
+  reviews section on the product page (auth-gated form, React-escaped output); seeded
+  in-character reviews; `--reviews` injection/spam persona.
 
-**Next up: P6 — product reviews** (UGC → XSS/SQLi WAF sink). Then P7–P9 (search-suggest,
-order-tracking, contact form) per the roadmap. *Selling gift cards (P2 follow-up) still deferred.*
+**Next up: P7 — search autocomplete** (`/search/suggest`, rate-limit / velocity). Then P8–P9
+(order-tracking, contact form) per the roadmap. *Selling gift cards (P2 follow-up) still deferred.*
 
 ## Stack & architecture
 

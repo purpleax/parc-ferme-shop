@@ -109,7 +109,7 @@ export function seedDatabase(db: Db) {
       DELETE FROM cart_items; DELETE FROM carts;
       DELETE FROM products; DELETE FROM categories;
       DELETE FROM users; DELETE FROM newsletter_subscribers;
-      DELETE FROM gift_cards; DELETE FROM promo_codes;
+      DELETE FROM gift_cards; DELETE FROM promo_codes; DELETE FROM reviews;
     `);
     try {
       db.exec('DELETE FROM sqlite_sequence');
@@ -257,6 +257,40 @@ export function seedDatabase(db: Db) {
   ];
   for (const [code, kind, value, min, active] of promoCodes) insertPromo.run(code, kind, value, min, active);
 
+  // Product reviews — in-character UGC so the reviews section isn't empty and the
+  // injection/spam demo has a realistic baseline. Authored by the seeded
+  // customers; product references are by catalogue index (drops excluded).
+  const insertReview = db.prepare(
+    "INSERT INTO reviews (product_id, user_id, author_name, rating, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now', ?))"
+  );
+  const reviewers: [number, string][] = [
+    [avaId, DEMO_ACCOUNTS.customer.name],
+    [extraIds[0], extraCustomers[0][1]],
+    [extraIds[1], extraCustomers[1][1]],
+    [extraIds[2], extraCustomers[2][1]],
+  ];
+  const reviews: { pIdx: number; who: number; rating: number; title: string; body: string; ago: string }[] = [
+    { pIdx: 0, who: 0, rating: 5, title: 'Arrived faster than a Red Bull pit stop', body: 'Immaculate piece, and the certificate of authenticity is the real deal. Pride of the collection.', ago: '-26 days' },
+    { pIdx: 0, who: 1, rating: 4, title: 'Stunning, packaging could be better', body: 'The item is flawless but the box took a knock in transit. No damage thankfully.', ago: '-12 days' },
+    { pIdx: 9, who: 2, rating: 5, title: 'Museum quality', body: 'Detail on this is unreal. Looks even better than the photos on the site.', ago: '-8 days' },
+    { pIdx: 16, who: 0, rating: 5, title: 'Worth every penny', body: 'Been chasing one of these for years. Provenance paperwork included, exactly as described.', ago: '-19 days' },
+    { pIdx: 16, who: 3, rating: 3, title: 'Great item, slow shipping', body: 'Lovely piece but took two weeks to arrive. Would still buy again.', ago: '-5 days' },
+    { pIdx: 18, who: 1, rating: 5, title: 'Grid-perfect', body: 'Colours are spot on and it displays beautifully. Chef’s kiss.', ago: '-15 days' },
+    { pIdx: 22, who: 2, rating: 4, title: 'Very happy', body: 'Solid build and quick delivery. Knocked one star only because I wanted a bigger size.', ago: '-3 days' },
+    { pIdx: 23, who: 3, rating: 5, title: 'Box box box — buy it', body: 'Exceeded expectations. The Parc Fermé team clearly know their motorsport.', ago: '-2 days' },
+    { pIdx: 13, who: 0, rating: 4, title: 'Recommended', body: 'Good value for a signed piece. Authentication hologram matches the online checker.', ago: '-6 days' },
+    { pIdx: 9, who: 1, rating: 5, title: 'Instant classic', body: 'Second purchase from here and the quality is consistent. Fast, tracked shipping too.', ago: '-1 days' },
+  ];
+  const seedReviews = db.transaction(() => {
+    for (const r of reviews) {
+      const p = byIndex(r.pIdx);
+      if (!p) continue;
+      const [userId, name] = reviewers[r.who];
+      insertReview.run(p.id, userId, name, r.rating, r.title, r.body, r.ago);
+    }
+  });
+  seedReviews();
+
   return {
     categories: categories.length,
     products: products.length,
@@ -265,5 +299,6 @@ export function seedDatabase(db: Db) {
     orders: demoOrders.length,
     giftCards: giftCards.length,
     promoCodes: promoCodes.length,
+    reviews: reviews.length,
   };
 }

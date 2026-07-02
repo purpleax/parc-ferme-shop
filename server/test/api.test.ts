@@ -834,6 +834,64 @@ describe('promo codes (brute-force target)', () => {
   });
 });
 
+describe('product reviews (UGC / injection target)', () => {
+  const slug = 'monaco-hairpin-fine-art-print';
+
+  it('lists seeded reviews with a summary', async () => {
+    const res = await request(app).get(`/api/products/${slug}/reviews`);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.items)).toBe(true);
+    expect(res.body.summary).toHaveProperty('count');
+    expect(res.body.summary).toHaveProperty('average');
+  });
+
+  it('404s for an unknown product', async () => {
+    const res = await request(app).get('/api/products/nope-not-real/reviews');
+    expect(res.status).toBe(404);
+  });
+
+  it('creates a review when authenticated and tags it review-success', async () => {
+    const before = (await request(app).get(`/api/products/${slug}/reviews`)).body.summary.count;
+    const res = await request(app)
+      .post(`/api/products/${slug}/reviews`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ rating: 5, title: 'Superb', body: 'Framed it the moment it arrived.' });
+    expect(res.status).toBe(201);
+    expect(res.body.review.author).toBeTruthy();
+    expect(res.headers['x-review-event']).toBe('review-success');
+    const after = await request(app).get(`/api/products/${slug}/reviews`);
+    expect(after.body.summary.count).toBe(before + 1);
+  });
+
+  it('rejects an unauthenticated post with 401 + review-failure', async () => {
+    const res = await request(app)
+      .post(`/api/products/${slug}/reviews`)
+      .send({ rating: 5, body: 'anonymous spam' });
+    expect(res.status).toBe(401);
+    expect(res.headers['x-review-event']).toBe('review-failure');
+  });
+
+  it('rejects an invalid review with 400 + review-failure', async () => {
+    const res = await request(app)
+      .post(`/api/products/${slug}/reviews`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ rating: 9, body: 'x' });
+    expect(res.status).toBe(400);
+    expect(res.headers['x-review-event']).toBe('review-failure');
+  });
+
+  it('stores an injection payload verbatim (escaping is the client’s job)', async () => {
+    const payload = "<script>alert(1)</script>' OR '1'='1";
+    const res = await request(app)
+      .post(`/api/products/${slug}/reviews`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ rating: 1, body: payload });
+    expect(res.status).toBe(201);
+    // Stored as-is (parameterised query, not interpolated) and never rendered as HTML.
+    expect(res.body.review.body).toBe(payload);
+  });
+});
+
 describe('honeypot & shadow surface', () => {
   it('serves the honeypot with a marker header', async () => {
     const res = await request(app).get('/api/special-offers');

@@ -90,7 +90,12 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   `attempt|success|failure` — for Fastly NGWAF ATO templated rules), `catalog` (products/categories/search/filter/sort/
   paginate; plus `GET /api/drops` — limited drops via the `drop_at`/`drop_per_customer`
   product columns, kept **out** of the general catalogue; not-live drops reject at
-  add-to-cart and order, with a per-customer limit enforced at checkout), `images` (serves `server/public/products/*.jpg` real photos, falls back to a
+  add-to-cart and order, with a per-customer limit enforced at checkout), `reviews`
+  (`GET /api/products/:slug/reviews` public list + summary; `POST` (auth) — UGC free-text,
+  a realistic WAF XSS/SQLi + content-spam target; sets **`X-Review-Event`**
+  `review-success|failure`. Auth is checked **inside** the handler, not via `requireAuth`
+  middleware, so even the 401 carries the failure header. Output is escaped by React — no
+  `dangerouslySetInnerHTML` — so stored injection payloads render inert), `images` (serves `server/public/products/*.jpg` real photos, falls back to a
   deterministic generated SVG; both `Cache-Control: max-age=86400, immutable`), `cart`
   (add-to-cart sets **`X-Cart-Event`** `add-success|failure`), `orders` (orders + mock
   payments: Luhn check, derive brand/last4, **discard card**, decrement stock, clear cart;
@@ -113,7 +118,7 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   undocumented surface — see below). `helpers.ts` has `mapProduct`,
   `imageUrl` (decides jpg vs svg), `PRODUCT_SELECT`, id/slug helpers.
 - **Outcome headers** — every abuse-prone use case sets one `X-<Domain>-Event` response
-  header (auth/payment/giftcard/promo/order/cart/newsletter) so Fastly rules key off the origin's
+  header (auth/payment/giftcard/promo/review/order/cart/newsletter) so Fastly rules key off the origin's
   verdict. Convention: `<domain>-success` before the success response, `<domain>-failure`
   in a `catch` before rethrow; document in `openapi.ts` + `npm run spec` + add a row to
   `docs/OUTCOME-HEADERS.md` (the full reference).

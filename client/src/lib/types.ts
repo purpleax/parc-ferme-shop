@@ -18,6 +18,20 @@ export interface Product {
   createdAt: string;
 }
 
+export interface Review {
+  id: number;
+  author: string;
+  rating: number;
+  title: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface ReviewsResponse {
+  items: Review[];
+  summary: { count: number; average: number };
+}
+
 export interface Category {
   id: number;
   slug: string;

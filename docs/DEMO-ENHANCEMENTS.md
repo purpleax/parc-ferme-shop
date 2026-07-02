@@ -188,18 +188,27 @@ at checkout).
 
 ---
 
-## Priority 6 — Product reviews (UGC → XSS/SQLi target)
+## Priority 6 — Product reviews (UGC → XSS/SQLi target)  ✅ SHIPPED
 
-- **Data:** `reviews` table; `GET /api/products/:slug/reviews`,
-  `POST /api/products/:slug/reviews` (auth). Seed in-character reviews
-  ("arrived faster than a Red Bull pit stop — 10/10").
-- **Why it's a target:** free-text fields are where XSS/SQLi probes naturally land — gives
-  the WAF a realistic injection surface beyond search.
-- **Simulator:** `ReviewSpam` persona posting spam + injection payloads.
-- **Fastly:** WAF XSS/SQLi signals; content-spam velocity.
+Free-text user content — the natural landing spot for XSS/SQLi probes and content spam,
+a realistic WAF injection surface beyond search.
 
-**Effort:** M. **Risk:** low **if** output is escaped (it will be — React escapes by
-default; don't add `dangerouslySetInnerHTML`).
+- **Done — data:** `reviews` table (`product_id`, `user_id`, `author_name`, `rating`
+  1–5, `title`, `body`) + `idx_reviews_product`. Seeded with in-character reviews
+  ("Arrived faster than a Red Bull pit stop — 10/10").
+- **Done — endpoints:** `GET /api/products/:slug/reviews` (public — items + `{ count,
+  average }` summary) and `POST /api/products/:slug/reviews` (auth). The POST sets
+  `X-Review-Event: review-success | review-failure` (failure on **every** non-success exit
+  incl. 401 — auth is checked inside the handler, not via middleware, so the header is
+  always set). Documented in the OpenAPI spec.
+- **Done — UI:** a reviews section on the product page
+  ([client/src/pages/ProductDetail.tsx](../client/src/pages/ProductDetail.tsx)) — summary,
+  list, and an auth-gated star-rating + free-text form. Output is escaped by React (no
+  `dangerouslySetInnerHTML`), so stored injection payloads render inert.
+- **Done — simulator:** `ReviewSpam` persona (`npm run simulate -- --reviews`) posting a
+  mix of XSS/SQLi payloads and spam copy at volume; shoppers also read/post genuine reviews.
+- **Fastly:** WAF XSS/SQLi signals on the request body; content-spam velocity on
+  `review-*`. **Demo it:** [DEMO-PLAYBOOK.md → A15](DEMO-PLAYBOOK.md).
 
 ---
 
@@ -255,7 +264,8 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 3. ~~**Gift cards** (P2)~~ ✅ shipped (balance check / GC-VAL-* + mock redemption at checkout) — selling deferred.
 4. ~~**Limited drop** (P4)~~ ✅ shipped — the headline Bot Management showcase.
 5. ~~**Promo codes** (P5)~~ ✅ shipped — code-guessing target + apply-at-checkout.
-6. Fill in P6–P9 per the specific demo you're running (P6 product reviews is the next unbuilt one).
-7. Authenticity polish as time allows — good for the CDN cache story.
+6. ~~**Product reviews** (P6)~~ ✅ shipped — UGC injection surface + content-spam target.
+7. Fill in P7–P9 per the specific demo you're running (P7 search autocomplete is the next unbuilt one).
+8. Authenticity polish as time allows — good for the CDN cache story.
 
 Each of P2–P9 is independent; nothing blocks anything else.

@@ -78,6 +78,12 @@ const newsletterEventHeader = {
     schema: { type: 'string', enum: ['subscribe-success', 'subscribe-failure'] },
   },
 };
+const reviewEventHeader = {
+  'X-Review-Event': {
+    description: 'Review-post outcome signal for Fastly review-spam / injection-velocity rules',
+    schema: { type: 'string', enum: ['review-success', 'review-failure'] },
+  },
+};
 
 const productSchema = {
   type: 'object',
@@ -137,6 +143,7 @@ export const openapiSpec = {
     { name: 'Admin' },
     { name: 'Marketing' },
     { name: 'Promotions' },
+    { name: 'Reviews' },
   ],
   components: {
     securitySchemes: {
@@ -330,6 +337,65 @@ export const openapiSpec = {
         summary: 'Product detail with related products',
         parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { '200': { description: 'Product detail' }, '404': errorResponse('Product not found') },
+      },
+    },
+    '/api/products/{slug}/reviews': {
+      get: {
+        tags: ['Reviews'],
+        summary: 'List reviews for a product (public)',
+        description: 'Newest first (max 100), with a summary { count, average }. User-generated free text — a realistic WAF XSS/SQLi target. Output is escaped by the client and queries are parameterised.',
+        parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': {
+            description: 'Reviews + summary',
+            ...json({
+              type: 'object',
+              properties: {
+                items: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'integer' },
+                      author: { type: 'string' },
+                      rating: { type: 'integer' },
+                      title: { type: 'string' },
+                      body: { type: 'string' },
+                      createdAt: { type: 'string' },
+                    },
+                  },
+                },
+                summary: { type: 'object', properties: { count: { type: 'integer' }, average: { type: 'number' } } },
+              },
+            }),
+          },
+          '404': errorResponse('Product not found'),
+        },
+      },
+      post: {
+        tags: ['Reviews'],
+        summary: 'Post a review (auth required — injection / spam demo target)',
+        description: 'Free-text title/body: the natural landing spot for XSS/SQLi probes and content spam. Sets X-Review-Event (review-success|review-failure) for Fastly review-spam / injection-velocity rules.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          ...json({
+            type: 'object',
+            required: ['rating', 'body'],
+            properties: {
+              rating: { type: 'integer', minimum: 1, maximum: 5, example: 5 },
+              title: { type: 'string', example: 'Museum quality' },
+              body: { type: 'string', example: 'Arrived faster than a Red Bull pit stop.' },
+            },
+          }),
+        },
+        responses: {
+          '201': { description: 'Review created (X-Review-Event: review-success)', headers: reviewEventHeader },
+          '400': errorResponse('Invalid review (X-Review-Event: review-failure)'),
+          '401': errorResponse('Auth required (X-Review-Event: review-failure)'),
+          '404': errorResponse('Product not found (X-Review-Event: review-failure)'),
+        },
       },
     },
     '/api/images/products/{seed}.svg': {

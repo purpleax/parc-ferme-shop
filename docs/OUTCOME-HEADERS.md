@@ -27,6 +27,7 @@ all), matching how the templated LOGIN/CC-VAL/GC-VAL signals work.
 | **Checkout / order** | `POST /api/orders` | `X-Order-Event` | `order-created` · `order-failed` | 201 / 400·404 |
 | **Add-to-cart** | `POST /api/cart/{cartId}/items` | `X-Cart-Event` | `add-success` · `add-failure` | 201 / 400·404 |
 | **Newsletter signup** | `POST /api/newsletter` | `X-Newsletter-Event` | `subscribe-success` · `subscribe-failure` | 201 / 400·409 |
+| **Product review** | `POST /api/products/{slug}/reviews` | `X-Review-Event` | `review-success` · `review-failure` | 201 / 400·401·404 |
 | **Honeypot** (marker, not an event) | `GET /api/special-offers` | `X-Trap` | `honeypot` | any hit |
 
 The `*-failure` value is set on **every** non-success exit of that endpoint (validation,
@@ -41,6 +42,7 @@ full abuse signal, not just one error class.
 | `X-Payment-Event` | NGWAF **CC-VAL** templated (`CC-VAL-ATTEMPT/FAILURE/SUCCESS`) | Card testing / carding |
 | `X-Giftcard-Event` | NGWAF **GC-VAL** templated (`GC-VAL-ATTEMPT/FAILURE/SUCCESS`) | Gift-card balance enumeration / carding |
 | `X-Promo-Event` | Custom signal / rate rule | Promo-code brute-forcing / guessing |
+| `X-Review-Event` | WAF (XSS/SQLi) + custom velocity rule | Injection probes + content spam in review free-text |
 | `X-Order-Event` | Custom signal / rate rule | Checkout fraud, scalping |
 | `X-Cart-Event` | Custom signal / rate rule | Inventory hoarding, scalping |
 | `X-Newsletter-Event` | Custom signal / rate rule | Signup / form spam |
@@ -58,8 +60,8 @@ found" alarm) value.
 
 The simulator drives each signal on demand (see [DEMO-PLAYBOOK.md](DEMO-PLAYBOOK.md) and the
 `npm run simulate` flags): `--carding` (payment), `--giftcarding` (gift card), `--promo`
-(promo code), and the default shopper/auth flows for auth/order/cart/newsletter. Every value
-above can be produced without a browser.
+(promo code), `--reviews` (review spam / injection), and the default shopper/auth flows for
+auth/order/cart/newsletter. Every value above can be produced without a browser.
 
 ## Adding a new use case
 

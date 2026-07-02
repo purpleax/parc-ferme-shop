@@ -56,7 +56,7 @@ per demo.
 | A12 | Gift-card carding (GC-VAL-*) | ✅ | NGWAF templates | `X-Giftcard-Event` header + `--giftcarding` persona flood the balance check |
 | A13 | Limited "drop" bot rush | ✅ | Bot Management | Challenge-gated add-to-cart on a limited drop + `--drop` sniping persona |
 | A14 | Promo-code brute-forcing | ✅ | Rate limiting / velocity | `X-Promo-Event` header + `--promo` persona guess codes at the validation endpoint |
-| B5 | Review spam / XSS sink | ⛔ planned | WAF | Roadmap P6 |
+| A15 | Review spam / injection | ✅ | WAF (XSS/SQLi) + velocity | `X-Review-Event` header + `--reviews` persona post injection/spam to review free-text |
 | B6 | Search-autocomplete velocity | ⛔ planned | Rate limiting | Roadmap P7 |
 | B7 | Order-ID enumeration | ⛔ planned | NGWAF / rate limit | Roadmap P8 |
 | B8 | Contact-form injection | ⛔ planned | WAF | Roadmap P9 |
@@ -256,8 +256,8 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **Talk track:** *"The app validates and returns a structured 400 — no stack traces, no SQL
   errors leaked (queries are parameterised) — so the WAF is your outer layer catching the
   probe before it ever reaches origin logic. And the authz boundary is real: a customer
-  token gets a 403 on admin routes, a forged token a 401."* (Roadmap B5/B8 add UGC + a
-  contact form as richer injection sinks.)
+  token gets a 403 on admin routes, a forged token a 401."* (Product reviews — [A15](#a15--review-spam--injection-ugc--waf-xsssqli) —
+  add a UGC injection sink; a contact form, roadmap P9, would add another.)
 
 ## A10 · Logging, request tracing & SIEM feed
 
@@ -388,6 +388,37 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   (`promoCode`) — its discount comes off the amount charged, before any gift card. That's the
   e-commerce feature; the security signal is the guessing volume at the validation endpoint.
 
+## A15 · Review spam / injection (UGC → WAF XSS/SQLi)
+
+- **Demonstrates:** the review free-text fields as an injection sink — bots posting XSS/SQLi
+  probes and content spam where a real customer would leave a review. The natural WAF target
+  beyond the search box.
+- **Setup:** behind Fastly with WAF (XSS/SQLi signals) on the request body of
+  `POST /api/products/*/reviews`, plus an optional velocity rule on
+  `X-Review-Event: review-success` per source (content-spam).
+- **Run:**
+  ```bash
+  npm run simulate -- --reviews --duration 120
+  # or by hand (needs a token):
+  TOKEN=$(curl -s -X POST localhost:4000/api/auth/login -H 'content-type: application/json' \
+    -d '{"email":"ava@demo.dev","password":"Customer123!"}' | jq -r .token)
+  curl -si -X POST localhost:4000/api/products/monaco-hairpin-fine-art-print/reviews \
+    -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+    -d '{"rating":1,"body":"<script>alert(1)</script> or 1=1--"}' | grep -i x-review-event
+  ```
+  The authentic surface is the **reviews section on any product page** — a star rating + a
+  free-text form. The persona floods it with the `INJECTION_PAYLOADS` list.
+- **Show in Fastly:** WAF blocking/flagging the injection strings, and the `review-*` posting
+  rate per source IP. Ask Claude: *"run `ngwaf_get_top_signals`"* / *"run `ngwaf_list_events`"*.
+- **Talk track:** *"Search is the obvious injection point, but user-generated content is the
+  quiet one — every store with reviews has this surface. The origin stores whatever's posted
+  and the frontend escapes it on render, so the app itself isn't vulnerable; the WAF is what
+  catches the probe at the edge before it's ever stored. And the posting velocity flags the
+  spam bot regardless of payload."*
+- **Not vulnerable by design:** React escapes output (no `dangerouslySetInnerHTML`) and every
+  query is parameterised — the stored `<script>` renders as inert text. The demo exercises the
+  WAF without the store actually being exploitable.
+
 ---
 
 # Part B — Roadmap demos (planned, not yet built)
@@ -403,13 +434,13 @@ the Fastly control it feeds. Sketch of the eventual demo for each:
 | ~~P3 · Payment carding~~ | ✅ shipped — see [A11](#a11--payment-carding-card-testing--cc-val-) | NGWAF templated `CC-VAL-*` | `CardFlood` |
 | ~~P4 · Limited drop~~ | ✅ shipped — see [A13](#a13--limited-drop-bot-rush-vs-the-challenge) | Bot Management challenge | `DropBot` |
 | ~~P5 · Promo codes~~ | ✅ shipped — see [A14](#a14--promo-code-brute-forcing-code-guessing) | Rate limiting / velocity | `PromoBruteforce` |
-| **P6 · Reviews (UGC)** | XSS/SQLi payloads + spam posted to review fields | WAF injection + content-spam | `ReviewSpam` |
+| ~~P6 · Reviews (UGC)~~ | ✅ shipped — see [A15](#a15--review-spam--injection-ugc--waf-xsssqli) | WAF injection + content-spam | `ReviewSpam` |
 | **P7 · Search suggest** | Keystroke-rate autocomplete flood | Rate limiting / velocity | (extend shopper) |
 | **P8 · Order tracking** | Sequential order-ID enumeration → 404 burst | NGWAF / rate limit | `Enumerator` |
 | **P9 · Contact form** | Injection payloads at free-text fields | WAF injection | `attacker` |
 
-**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 ✅ → P5 ✅ → P6 (next) →
-the rest per demo. When one ships, move its row up into Part A with the concrete commands.
+**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 ✅ → P5 ✅ → P6 ✅ →
+P7 (next) → the rest per demo. When one ships, move its row up into Part A with the concrete commands.
 
 ---
 
@@ -435,6 +466,7 @@ admin password comes from `ADMIN_PASSWORD` or is random-generated on first seed.
 | `--giftcarding` | off | Add the gift-card brute-force persona (A12 / GC-VAL demo) |
 | `--drop` | off | Add the drop-sniping bot persona (A13 / Bot Management demo) |
 | `--promo` | off | Add the promo-code brute-force persona (A14 / promo-abuse demo) |
+| `--reviews` | off | Add the review-spam / injection persona (A15 / WAF XSS-SQLi demo) |
 | `--verbose` / `--quiet` | off | Per-request lines / suppress status line |
 
 **Key env vars:** `RESET_TEST_DOMAIN` (A7), `VITE_FASTLY_CHALLENGE_FILE` (A4),

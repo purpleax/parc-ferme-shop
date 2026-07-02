@@ -28,6 +28,7 @@
  *   --carding        add a card-testing persona (payment carding / CC-VAL demo)
  *   --giftcarding    add a gift-card brute-force persona (GC-VAL demo)
  *   --promo          add a promo-code brute-force persona (promo-abuse demo)
+ *   --reviews        add a review-spam / injection persona (WAF XSS/SQLi demo)
  *   --drop           add a drop-sniping bot persona (bot-management demo)
  *   --verbose        log every request line
  *   --quiet          suppress the periodic status line
@@ -59,6 +60,7 @@ const WITH_SCRAPER = !has('no-scraper');
 const WITH_CARDING = has('carding');
 const WITH_GIFTCARDING = has('giftcarding');
 const WITH_PROMO = has('promo');
+const WITH_REVIEWS = has('reviews');
 const WITH_DROP = has('drop');
 const VERBOSE = has('verbose');
 const QUIET = has('quiet');
@@ -81,6 +83,27 @@ const ADMIN = {
   password: process.env.ADMIN_PASSWORD ?? 'Admin123!',
 };
 const SEARCH_TERMS = ['helmet', 'carbon', 'monaco', 'signed', 'race', 'wing', 'scale', 'wheel', 'spa', 'podium'];
+// Genuine-looking review copy (the ReviewSpam persona mixes these with injection
+// payloads so the WAF sees a realistic spread, not only attack strings).
+const REVIEW_COPY = [
+  'Arrived faster than a Red Bull pit stop — 10/10.',
+  'Exactly as described, provenance paperwork included.',
+  'Quality is superb, will buy again.',
+  'Bit pricey but worth it for the collection.',
+  'Second order from here, consistently great.',
+];
+// XSS / SQLi probes — the free-text review body is a natural injection sink. The
+// origin stores them (React escapes on render); Fastly WAF is what flags them.
+const INJECTION_PAYLOADS = [
+  "<script>alert(document.cookie)</script>",
+  "<img src=x onerror=alert(1)>",
+  "\"><svg/onload=alert(1)>",
+  "' OR '1'='1",
+  "1; DROP TABLE reviews;--",
+  "admin'--",
+  "{{constructor.constructor('alert(1)')()}}",
+  "%3Cscript%3Ealert(1)%3C/script%3E",
+];
 const SORTS = ['featured', 'price_asc', 'price_desc', 'newest', 'rating'];
 // A few seeded gift-card codes so a balance check / brute-force run produces the
 // occasional success signal; the rest of the code space is unknown (→ 404).
@@ -146,6 +169,8 @@ const CANONICAL = [
   'GET /api/products',
   'GET /api/products/featured',
   'GET /api/products/:slug',
+  'GET /api/products/:slug/reviews',
+  'POST /api/products/:slug/reviews',
   'GET /api/images/products/:seed',
   'POST /api/cart',
   'GET /api/cart/:cartId',
@@ -222,6 +247,7 @@ class Shopper {
     this.token = null;
     this.email = null;
     this.cartId = null;
+    this.lastSlug = null;
   }
 
   async ensureAuth() {
@@ -288,7 +314,13 @@ class Shopper {
     if (imgPath) {
       await call(this, 'GET', imgPath, 'GET /api/images/products/:seed');
     }
-    return detail.json?.product ?? product;
+    // read the reviews section like a real shopper (public, cacheable-ish)
+    const p = detail.json?.product ?? product;
+    if (chance(0.6)) {
+      await call(this, 'GET', `/api/products/${p.slug}/reviews`, 'GET /api/products/:slug/reviews');
+    }
+    this.lastSlug = p.slug;
+    return p;
   }
 
   async buildCart() {
@@ -417,6 +449,13 @@ class Shopper {
           body: { token: `sim-${randInt(100000, 999999)}`, password: 'Password1!' },
         });
       }
+    }
+    // Occasionally leave a genuine review on a product just viewed (needs auth).
+    if (chance(0.2) && this.token && this.lastSlug) {
+      await call(this, 'POST', `/api/products/${this.lastSlug}/reviews`, 'POST /api/products/:slug/reviews', {
+        token: this.token,
+        body: { rating: randInt(3, 5), title: pick(['Recommended', 'Very happy', 'Grid-perfect', '']), body: pick(REVIEW_COPY) },
+      });
     }
     if (chance(0.15) && this.cartId) {
       await call(this, 'DELETE', `/api/cart/${this.cartId}`, 'DELETE /api/cart/:cartId');
@@ -715,6 +754,58 @@ class PromoBruteforce {
   }
 }
 
+// ----------------------------- review-spam / injection persona -----------------------------
+// Authenticates, then floods the review endpoint of random products with a mix of
+// XSS/SQLi injection payloads and spammy copy. The origin stores them (React
+// escapes on render, queries are parameterised — so the app isn't vulnerable);
+// Fastly WAF is what flags the injection strings, and the posting velocity is the
+// content-spam signal. Also reads reviews (public) between posts.
+
+class ReviewSpam {
+  constructor(id) {
+    this.name = `reviewspam-${id}`;
+    this.token = null;
+    this.slugs = [];
+  }
+
+  async ensureAuth() {
+    if (this.token) return;
+    const cred = pick(SEEDED_CUSTOMERS);
+    const res = await call(this, 'POST', '/api/auth/login', 'POST /api/auth/login', { body: cred });
+    if (res.status === 200 && res.json?.token) this.token = res.json.token;
+  }
+
+  async ensureSlugs() {
+    if (this.slugs.length) return;
+    const list = await call(this, 'GET', '/api/products?pageSize=48', 'GET /api/products');
+    this.slugs = (list.json?.items ?? []).map((p) => p.slug);
+  }
+
+  async session() {
+    await this.ensureAuth();
+    if (!this.token) return;
+    await this.ensureSlugs();
+    if (!this.slugs.length) return;
+
+    const bursts = randInt(8, 18);
+    for (let i = 0; i < bursts; i++) {
+      const slug = pick(this.slugs);
+      // ~70% injection probes, ~30% plain spam — both land in the free-text body.
+      const inject = chance(0.7);
+      const bodyText = inject ? pick(INJECTION_PAYLOADS) : pick(REVIEW_COPY);
+      const title = inject && chance(0.5) ? pick(INJECTION_PAYLOADS) : pick(['Great', 'Buy now', 'Cheap deals', '']);
+      await call(this, 'POST', `/api/products/${slug}/reviews`, 'POST /api/products/:slug/reviews', {
+        token: this.token,
+        body: { rating: randInt(1, 5), title, body: bodyText },
+      });
+      if (chance(0.4)) {
+        await call(this, 'GET', `/api/products/${slug}/reviews`, 'GET /api/products/:slug/reviews');
+      }
+      await sleep(randInt(30, 180)); // fast, bot-like
+    }
+  }
+}
+
 // ----------------------------- drop-sniping bot persona -----------------------------
 // Camps the live limited drop and floods add-to-cart to grab units before real
 // buyers — the traffic Fastly Bot Management challenges are meant to stop. This
@@ -862,7 +953,7 @@ const health = await preflight();
 console.log(c.bold(`\nParc Fermé traffic simulator → ${BASE}`));
 console.log(
   c.dim(
-    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
+    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_REVIEWS ? ' + reviewspam' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
       (LOOPS !== null ? `${LOOPS} session(s) each` : `${DURATION_MS / 1000}s`) +
       ` · think ${DELAY_MIN}-${DELAY_MAX}ms`
   )
@@ -877,6 +968,7 @@ if (WITH_SCRAPER) actors.push(new Scraper(1));
 if (WITH_CARDING) actors.push(new CardFlood(1));
 if (WITH_GIFTCARDING) actors.push(new GiftcardBruteforce(1));
 if (WITH_PROMO) actors.push(new PromoBruteforce(1));
+if (WITH_REVIEWS) actors.push(new ReviewSpam(1));
 if (WITH_DROP) actors.push(new DropBot(1));
 
 await Promise.all(actors.map((a) => runActor(a)));

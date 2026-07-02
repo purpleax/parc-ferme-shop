@@ -244,6 +244,8 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `GET /api/products/featured` | — | Homepage featured set |
 | `GET /api/drops` | — | Limited drops (upcoming + live) — bot-management target |
 | `GET /api/products/{slug}` | — | Product detail + related |
+| `GET /api/products/{slug}/reviews` | — | List product reviews + summary |
+| `POST /api/products/{slug}/reviews` | JWT | Post a review (UGC injection/spam demo target) |
 | `GET /api/images/products/{seed}.svg` | — | Cacheable generated product art |
 | `POST /api/cart` | — | Create anonymous cart |
 | `GET/DELETE /api/cart/{cartId}` | — | Read / empty cart |
@@ -268,8 +270,9 @@ NGWAF ATO templated rules) can key off the origin's outcome: `login-success` /
 Every abuse-prone use case sets a matching outcome header on the same
 `X-<Domain>-Event` convention, so a Fastly rule can key off the origin's verdict:
 `X-Payment-Event` (card testing / CC-VAL), `X-Giftcard-Event` (gift-card / GC-VAL),
-`X-Promo-Event` (promo-code guessing), `X-Order-Event` (checkout), `X-Cart-Event`
-(add-to-cart), and `X-Newsletter-Event` (signup spam). **See
+`X-Promo-Event` (promo-code guessing), `X-Review-Event` (review injection / spam),
+`X-Order-Event` (checkout), `X-Cart-Event` (add-to-cart), and `X-Newsletter-Event`
+(signup spam). **See
 [docs/OUTCOME-HEADERS.md](docs/OUTCOME-HEADERS.md)** for the full
 table of headers → values → the Fastly rule each feeds.
 
@@ -312,6 +315,7 @@ curl -sI http://localhost:4000/api/images/products/monaco-hairpin-fine-art-print
 - 2 limited **drops** (one live, one upcoming) shown on `/drops` — kept out of the
   general catalogue; the live one is capped at 1 per customer
 - 5 test gift cards + 5 test promo codes (see the tables above)
+- 10 in-character product reviews across several products
 - 1 admin + 4 customers (credentials above)
 - 5 historical orders in various statuses, with payments — so order history,
   the admin dashboard and customer lifetime-spend are populated immediately
@@ -374,6 +378,7 @@ form (no semicolon) so it's exported to the process.
 | `--carding` | off | Add a card-testing persona (payment carding / CC-VAL demo) |
 | `--giftcarding` | off | Add a gift-card brute-force persona (GC-VAL demo) |
 | `--promo` | off | Add a promo-code brute-force persona (promo-abuse demo) |
+| `--reviews` | off | Add a review-spam / injection persona (WAF XSS/SQLi demo) |
 | `--drop` | off | Add a drop-sniping bot persona (bot-management demo) |
 | `--verbose` | off | Log every request line |
 | `--quiet` | off | Suppress the periodic status line |
@@ -385,6 +390,11 @@ odd seeded one hitting a real card (200 / `giftcard-check-success`).
 The `--promo` persona floods `POST /api/checkout/promo` with rotating guessed codes —
 almost all unknown (404 / `promo-failure`), the odd seeded one hitting a real code
 (200 / `promo-success`) — the code-guessing pattern an edge velocity rule watches for.
+
+The `--reviews` persona authenticates, then floods `POST /api/products/{slug}/reviews`
+with a mix of XSS/SQLi payloads and spam copy in the free-text fields. The origin stores
+them (React escapes on render, queries are parameterised — the app isn't vulnerable);
+Fastly's WAF flags the injection strings and the posting velocity is the content-spam signal.
 
 The `--carding` persona authenticates, stands up one pending order, then floods
 `POST /api/payments/{id}/confirm` with rotating card numbers — mostly declines and

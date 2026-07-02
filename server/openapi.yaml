@@ -807,9 +807,15 @@ paths:
                 orderId:
                   type: string
                   example: PF-1A7F2K
+                giftCardCode:
+                  type: string
+                  example: PF-GIFT-7K2M-9QX4
+                  description: >-
+                    Optional mock gift card — its balance is subtracted from the amount charged (capped at the order
+                    total).
       responses:
         '201':
-          description: 'Payment intent (X-Payment-Event: payment-attempt)'
+          description: 'Payment intent — amountCents is the charge after any gift-card credit (X-Payment-Event: payment-attempt)'
           headers:
             X-Payment-Event:
               description: Payment outcome signal consumed by Fastly NGWAF card-testing rules
@@ -820,7 +826,7 @@ paths:
                   - payment-success
                   - payment-failure
         '400':
-          description: Order not payable
+          description: Order not payable / invalid gift card
           content:
             application/json:
               schema:

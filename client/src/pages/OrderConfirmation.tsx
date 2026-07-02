@@ -56,10 +56,16 @@ export function OrderConfirmation() {
           <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{formatPrice(order.subtotalCents)}</dd></div>
           <div className="flex justify-between"><dt className="text-muted">Shipping</dt><dd>{order.shippingCents === 0 ? 'Free' : formatPrice(order.shippingCents)}</dd></div>
           <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd>{formatPrice(order.taxCents)}</dd></div>
+          {order.payment && order.payment.amountCents < order.totalCents && (
+            <div className="flex justify-between text-emerald-400">
+              <dt>Gift card</dt><dd>−{formatPrice(order.totalCents - order.payment.amountCents)}</dd>
+            </div>
+          )}
           <div className="flex justify-between pt-2 text-base font-semibold"><dt>Total</dt><dd>{formatPrice(order.totalCents)}</dd></div>
           {order.payment?.cardLast4 && (
             <p className="pt-2 text-xs text-muted">
-              Paid with {order.payment.cardBrand} ending in {order.payment.cardLast4}
+              {order.payment.amountCents < order.totalCents ? `${formatPrice(order.payment.amountCents)} paid with ` : 'Paid with '}
+              {order.payment.cardBrand} ending in {order.payment.cardLast4}
             </p>
           )}
         </dl>

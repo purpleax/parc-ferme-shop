@@ -140,6 +140,9 @@ Prices are integers in cents. Checkout: cart → `POST /api/orders` (creates a
 `pending_payment` order with a snapshot of items + totals: 8% tax, $8 shipping,
 free over $250) → `POST /api/payments/intent` → `POST /api/payments/{id}/confirm`
 with the mock card → order becomes `paid`, stock decrements, cart empties.
+A **mock gift card** can be applied at checkout: `intent` takes an optional
+`giftCardCode` and subtracts its made-up balance from the amount charged (capped at
+the total; no balance decrement — reusable by design).
 Admins progress orders through `paid → shipped → delivered` (or `cancelled`).
 
 ## 2. Project structure

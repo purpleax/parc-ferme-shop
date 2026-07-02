@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../lib/api';
-import { extractFieldErrors } from '../lib/errors';
+import { extractFieldErrors, getErrorMessage } from '../lib/errors';
 import type { Order } from '../lib/types';
 import { formatPrice } from '../lib/format';
 import { useCart } from '../context/CartContext';
@@ -43,25 +43,61 @@ export function Checkout() {
   });
   const [card, setCard] = useState<CardForm>({ number: '', expiry: '', cvc: '', name: '' });
 
+  // Mock gift card: validate a code, show its balance, and knock it off the
+  // amount charged (capped at the total). No decrement — the balance is fixed.
+  const [giftCode, setGiftCode] = useState('');
+  const [gift, setGift] = useState<{ code: string; balanceCents: number } | null>(null);
+  const [giftError, setGiftError] = useState<string | null>(null);
+  const [giftBusy, setGiftBusy] = useState(false);
+
+  const applyGift = async () => {
+    const code = giftCode.trim();
+    if (!code) return;
+    setGiftError(null);
+    setGiftBusy(true);
+    try {
+      const res = await api<{ code: string; balanceCents: number }>('/gift-cards/check', {
+        method: 'POST',
+        body: { code },
+      });
+      setGift({ code: res.code, balanceCents: res.balanceCents });
+    } catch (err) {
+      setGift(null);
+      setGiftError(err instanceof ApiError && err.status === 404 ? "That gift card wasn't recognised." : getErrorMessage(err));
+    } finally {
+      setGiftBusy(false);
+    }
+  };
+
+  const removeGift = () => {
+    setGift(null);
+    setGiftCode('');
+    setGiftError(null);
+  };
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [step]);
 
   const totals = useMemo(() => {
-    if (order) {
-      return {
-        subtotal: order.subtotalCents,
-        shipping: order.shippingCents,
-        tax: order.taxCents,
-        total: order.totalCents,
-        count: order.items?.reduce((s, i) => s + i.qty, 0) ?? 0,
-      };
-    }
-    const subtotal = cart?.subtotalCents ?? 0;
-    const ship = subtotal >= 25000 ? 0 : 800;
-    const tax = Math.round(subtotal * 0.08);
-    return { subtotal, shipping: ship, tax, total: subtotal + ship + tax, count: cart?.itemCount ?? 0 };
-  }, [cart, order]);
+    const base = order
+      ? {
+          subtotal: order.subtotalCents,
+          shipping: order.shippingCents,
+          tax: order.taxCents,
+          total: order.totalCents,
+          count: order.items?.reduce((s, i) => s + i.qty, 0) ?? 0,
+        }
+      : (() => {
+          const subtotal = cart?.subtotalCents ?? 0;
+          const ship = subtotal >= 25000 ? 0 : 800;
+          const tax = Math.round(subtotal * 0.08);
+          return { subtotal, shipping: ship, tax, total: subtotal + ship + tax, count: cart?.itemCount ?? 0 };
+        })();
+    // Gift-card credit is capped at the total; the remainder is charged.
+    const giftCredit = gift ? Math.min(gift.balanceCents, base.total) : 0;
+    return { ...base, giftCredit, total: base.total - giftCredit };
+  }, [cart, order, gift]);
 
   if (!order && (!cart || cart.items.length === 0)) {
     return (
@@ -141,7 +177,7 @@ export function Checkout() {
     try {
       const intent = await api<{ payment: { id: string } }>('/payments/intent', {
         method: 'POST',
-        body: { orderId: order.id },
+        body: { orderId: order.id, giftCardCode: gift?.code },
       });
       await api(`/payments/${intent.payment.id}/confirm`, {
         method: 'POST',
@@ -288,6 +324,42 @@ export function Checkout() {
                 />
               </div>
 
+              <div className="rounded-xl border border-line/60 p-4">
+                <p className="mb-2 text-sm font-medium">Gift card <span className="font-normal text-muted">(optional)</span></p>
+                {gift ? (
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-emerald-400">
+                      ✓ <span className="font-mono">{gift.code}</span> applied — balance {formatPrice(gift.balanceCents)}
+                    </span>
+                    <button type="button" onClick={removeGift} className="text-xs text-muted transition hover:text-terracotta">
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      value={giftCode}
+                      onChange={(e) => setGiftCode(e.target.value)}
+                      placeholder="PF-GIFT-XXXX-XXXX"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-label="Gift card code"
+                      className="min-w-0 flex-1 rounded-lg border border-line bg-graphite/70 px-3 py-2 text-sm outline-none transition placeholder:text-muted/70 focus:border-accent"
+                    />
+                    <button
+                      type="button"
+                      onClick={applyGift}
+                      disabled={giftBusy || !giftCode.trim()}
+                      className="flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium transition hover:border-accent hover:text-accent disabled:opacity-60"
+                    >
+                      {giftBusy && <Spinner className="h-4 w-4" />}
+                      Apply
+                    </button>
+                  </div>
+                )}
+                {giftError && <p className="mt-2 text-xs text-terracotta">{giftError}</p>}
+              </div>
+
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <button
                   disabled={busy || !verified}
@@ -320,6 +392,11 @@ export function Checkout() {
               <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{formatPrice(totals.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Shipping</dt><dd>{totals.shipping === 0 ? 'Free' : formatPrice(totals.shipping)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd>{formatPrice(totals.tax)}</dd></div>
+              {totals.giftCredit > 0 && (
+                <div className="flex justify-between text-emerald-400">
+                  <dt>Gift card</dt><dd>−{formatPrice(totals.giftCredit)}</dd>
+                </div>
+              )}
               <div className="flex justify-between border-t border-line/60 pt-3 text-base font-semibold">
                 <dt>Total</dt><dd>{formatPrice(totals.total)}</dd>
               </div>

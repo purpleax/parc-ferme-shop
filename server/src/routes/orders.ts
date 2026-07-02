@@ -74,7 +74,7 @@ export function mapOrder(row: OrderRow, opts: { includeItems?: boolean } = {}) {
     .all(row.id) as { id: number; product_id: number; name: string; image_seed: string; price_cents: number; qty: number }[];
   const payment = db
     .prepare("SELECT * FROM payments WHERE order_id = ? AND status = 'succeeded' ORDER BY created_at DESC LIMIT 1")
-    .get(row.id) as { id: string; card_brand: string | null; card_last4: string | null } | undefined;
+    .get(row.id) as { id: string; amount_cents: number; card_brand: string | null; card_last4: string | null } | undefined;
   return {
     ...base,
     items: items.map((i) => ({
@@ -87,7 +87,7 @@ export function mapOrder(row: OrderRow, opts: { includeItems?: boolean } = {}) {
       lineTotalCents: i.price_cents * i.qty,
     })),
     payment: payment
-      ? { id: payment.id, cardBrand: payment.card_brand, cardLast4: payment.card_last4 }
+      ? { id: payment.id, amountCents: payment.amount_cents, cardBrand: payment.card_brand, cardLast4: payment.card_last4 }
       : null,
   };
 }
@@ -177,7 +177,12 @@ ordersRouter.get('/:id', (req, res) => {
 // Test cards: 4242424242424242 succeeds, 4000000000000002 declines,
 // 4000000000009995 fails with insufficient_funds.
 
-const intentSchema = z.object({ orderId: z.string().min(4).max(20) });
+const intentSchema = z.object({
+  orderId: z.string().min(4).max(20),
+  // Mock gift card (optional): a valid code knocks its made-up balance off the
+  // amount charged. No balance decrement, no ledger — reusable on purpose.
+  giftCardCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).optional(),
+});
 
 const confirmSchema = z.object({
   card: z.object({
@@ -229,12 +234,25 @@ paymentsRouter.post('/intent', (req, res) => {
   if (order.status !== 'pending_payment') {
     throw badRequest(`Order is ${order.status} and cannot be paid again`);
   }
+
+  // Mock gift card: subtract its made-up balance from the amount charged
+  // (capped at the order total). The card itself is not decremented — the
+  // credit is simply (order total − amount charged), derivable everywhere.
+  let amountDue = order.total_cents;
+  if (body.giftCardCode) {
+    const card = db
+      .prepare('SELECT balance_cents, active FROM gift_cards WHERE code = ?')
+      .get(body.giftCardCode) as { balance_cents: number; active: number } | undefined;
+    if (!card || !card.active) throw badRequest('Invalid gift card');
+    amountDue = Math.max(0, order.total_cents - card.balance_cents);
+  }
+
   const id = `pay_${crypto.randomBytes(8).toString('hex')}`;
   db.prepare('INSERT INTO payments (id, order_id, amount_cents) VALUES (?, ?, ?)').run(
-    id, order.id, order.total_cents
+    id, order.id, amountDue
   );
   res.status(201).json({
-    payment: { id, orderId: order.id, amountCents: order.total_cents, status: 'requires_confirmation' },
+    payment: { id, orderId: order.id, amountCents: amountDue, status: 'requires_confirmation' },
   });
 });
 

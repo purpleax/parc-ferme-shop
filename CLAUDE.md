@@ -88,7 +88,9 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   `giftcards`
   (`POST /api/gift-cards/check` balance lookup — carding target; sets an
   **`X-Giftcard-Event`** `giftcard-check-success|failure` header for Fastly NGWAF
-  GC-VAL rules; redemption is a planned follow-up), `shadow` (honeypot +
+  GC-VAL rules; a valid code is also applyable at checkout — `payments/intent` takes an
+  optional `giftCardCode` and subtracts the balance from the charge, no decrement/ledger;
+  selling gift cards is a planned follow-up), `shadow` (honeypot +
   undocumented surface — see below). `helpers.ts` has `mapProduct`,
   `imageUrl` (decides jpg vs svg), `PRODUCT_SELECT`, id/slug helpers.
 - **Outcome headers** — every abuse-prone use case sets one `X-<Domain>-Event` response

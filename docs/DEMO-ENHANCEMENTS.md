@@ -92,7 +92,7 @@ Fastly API Discovery flags them as unknown/undocumented.
 
 ---
 
-## Priority 2 — Gift cards (carding target)  ✅ SHIPPED (balance check) · redemption deferred
+## Priority 2 — Gift cards (carding target)  ✅ SHIPPED (balance check + mock redemption) · selling deferred
 
 Classic carding / balance-enumeration target, and Fastly NGWAF ships **templated** rules
 for it (`GC-VAL-ATTEMPT` / `GC-VAL-FAILURE` / `GC-VAL-SUCCESS`) — see the
@@ -110,10 +110,15 @@ for it (`GC-VAL-ATTEMPT` / `GC-VAL-FAILURE` / `GC-VAL-SUCCESS`) — see the
 - **Fastly:** NGWAF templated GC-VAL-* rules; velocity of `giftcard-check-failure` from one
   source. **Demo it:** [DEMO-PLAYBOOK.md → A12](DEMO-PLAYBOOK.md).
 
-**Deferred follow-up (redemption):** `POST /api/gift-cards/redeem` applying a balance to an
-order, and selling gift cards as a product redeemable at checkout. Left out deliberately —
-it touches order-total / payment math, and the carding demo above stands complete without
-it. Build as its own increment.
+- **Done — mock redemption at checkout:** the payment intent (`POST /api/payments/intent`)
+  accepts an optional `giftCardCode` and subtracts the card's made-up balance from the amount
+  charged (capped at the order total). No balance decrement, no ledger, no rollback — the
+  credit is simply `order total − amount charged`, so it's reusable and derivable everywhere
+  (checkout summary + confirmation). Checkout has an "apply gift card" field
+  ([client/src/pages/Checkout.tsx](../client/src/pages/Checkout.tsx)).
+
+**Still deferred (selling):** buying a gift card as a product (generate + fund a code on
+purchase). Separate flow, not needed for the carding or redemption demos.
 
 ---
 
@@ -226,7 +231,7 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 
 1. ~~**Honeypot + shadow APIs** (P1)~~ ✅ shipped — two Fastly capabilities for the least effort.
 2. ~~**Payment carding header** (P3)~~ ✅ shipped — one header + persona over existing flow; unlocks CC-VAL-*.
-3. ~~**Gift cards** (P2)~~ ✅ shipped (balance check / GC-VAL-*) — redemption deferred as a follow-up.
+3. ~~**Gift cards** (P2)~~ ✅ shipped (balance check / GC-VAL-* + mock redemption at checkout) — selling deferred.
 4. **Limited drop** (P4) ← **next** — the headline Bot Management showcase.
 5. Fill in P5–P9 per the specific demo you're running.
 6. Authenticity polish as time allows — good for the CDN cache story.

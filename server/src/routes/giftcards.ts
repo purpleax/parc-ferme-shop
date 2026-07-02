@@ -11,7 +11,10 @@ import type { Response } from 'express';
 // templated rules key off the origin's verdict, mirroring X-Auth-Event /
 // X-Payment-Event. A brute-force check produces a stream of `giftcard-check-failure`
 // with the occasional `giftcard-check-success` — the tell that codes are being
-// guessed. (Redemption at checkout is a planned follow-up; see DEMO-ENHANCEMENTS.)
+// guessed. A valid code can also be applied at checkout (mock): the payment
+// intent subtracts its balance from the amount charged — no decrement, no
+// ledger (see paymentsRouter in orders.ts). Selling gift cards is still a
+// planned follow-up (see DEMO-ENHANCEMENTS).
 const router = Router();
 
 // Origin-set outcome signal for Fastly NGWAF GC-VAL templated rules. Attempt =

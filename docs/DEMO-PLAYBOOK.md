@@ -328,8 +328,10 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **Talk track:** *"Same pattern as the auth and payment signals — the origin reports the
   outcome of every balance check, so the edge sees a wall of failures from one source with
   a rare success. That success is the money shot: a valid, funded card the attacker just
-  found by guessing."* (Redemption at checkout is a planned follow-up — see
-  [DEMO-ENHANCEMENTS P2](DEMO-ENHANCEMENTS.md).)
+  found by guessing."*
+- **Redemption:** a valid code can also be applied at checkout (mock) — the payment field
+  subtracts the card's balance from the amount charged. It's an e-commerce nicety, not a
+  security signal; selling gift cards is still deferred (see [DEMO-ENHANCEMENTS P2](DEMO-ENHANCEMENTS.md)).
 
 ---
 
@@ -342,7 +344,7 @@ the Fastly control it feeds. Sketch of the eventual demo for each:
 
 | Roadmap | Demo once built | Fastly control | Simulator persona |
 |---|---|---|---|
-| ~~P2 · Gift cards~~ | ✅ shipped (balance check) — see [A12](#a12--gift-card-carding-balance-enumeration--gc-val-); redemption deferred | NGWAF templated `GC-VAL-*` | `GiftcardBruteforce` |
+| ~~P2 · Gift cards~~ | ✅ shipped (balance check + mock redemption) — see [A12](#a12--gift-card-carding-balance-enumeration--gc-val-); selling deferred | NGWAF templated `GC-VAL-*` | `GiftcardBruteforce` |
 | ~~P3 · Payment carding~~ | ✅ shipped — see [A11](#a11--payment-carding-card-testing--cc-val-) | NGWAF templated `CC-VAL-*` | `CardFlood` |
 | **P4 · Limited drop** | Bot rush at drop time vs. a real buyer getting through the challenge | Bot Management challenge | `DropBot` |
 | **P5 · Promo codes** | High-cardinality code guessing → `X-Promo-Event` failures | Rate limiting / ATO-style | `PromoBrute` |

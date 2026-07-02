@@ -81,7 +81,7 @@ export interface Order {
     country: string;
   };
   items?: OrderItem[];
-  payment?: { id: string; cardBrand: string | null; cardLast4: string | null } | null;
+  payment?: { id: string; amountCents: number; cardBrand: string | null; cardLast4: string | null } | null;
   customer?: { name: string; email: string };
   createdAt: string;
 }

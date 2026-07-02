@@ -647,6 +647,34 @@ describe('gift cards (carding target)', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('applies a gift-card balance to the amount charged at payment intent', async () => {
+    // Fresh cart → order, then an intent with a gift card knocks its balance off.
+    const created = await request(app).post('/api/cart');
+    const cartId = created.body.cart.id;
+    const products = await request(app).get('/api/products');
+    const product = products.body.items.find((p: { stock: number }) => p.stock >= 1);
+    await request(app).post(`/api/cart/${cartId}/items`).send({ productId: product.id, qty: 1 });
+    const order = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ cartId, shipping: { name: 'Ava Chen', line1: '14 Foundry Lane', city: 'Portland', postalCode: '97209', country: 'US' } });
+    const total = order.body.order.totalCents;
+
+    const intent = await request(app)
+      .post('/api/payments/intent')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ orderId: order.body.order.id, giftCardCode: 'PF-GIFT-3F8P-1RT6' }); // $100 balance
+    expect(intent.status).toBe(201);
+    expect(intent.body.payment.amountCents).toBe(Math.max(0, total - 10000));
+
+    // An unknown gift card is rejected rather than silently ignored.
+    const bad = await request(app)
+      .post('/api/payments/intent')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ orderId: order.body.order.id, giftCardCode: 'PF-GIFT-0000-0000' });
+    expect(bad.status).toBe(400);
+  });
 });
 
 describe('honeypot & shadow surface', () => {

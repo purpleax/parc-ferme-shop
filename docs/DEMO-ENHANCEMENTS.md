@@ -101,7 +101,8 @@ for it (`GC-VAL-ATTEMPT` / `GC-VAL-FAILURE` / `GC-VAL-SUCCESS`) — see the
 - **Done — data:** `gift_cards` table (`code`, `balance_cents`, `active`) seeded with a
   documented set of test codes ([server/src/seed.ts](../server/src/seed.ts)) whose last
   four digits encode the balance — `PF-GIFT-FULL-0250` ($250), `-GOLD-0100` ($100),
-  `-MINI-0025` ($25), `-ZERO-0000` (out of credit), `-VOID-0000` (denied/409).
+  `-MINI-0025` ($25), `-ZERO-0000` (out of credit — checks at $0, rejected at checkout),
+  `-VOID-0000` (denied/409).
 - **Done — endpoint:** `POST /api/gift-cards/check` `{ code }` → balance (200) or 404;
   sets `X-Giftcard-Event: giftcard-check-success | giftcard-check-failure` (attempt =
   any request). Documented in the OpenAPI spec.

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
-import { badRequest, forbidden, notFound, paymentDeclined } from '../errors.js';
+import { ApiError, badRequest, forbidden, notFound, paymentDeclined } from '../errors.js';
 import { asyncHandler, parse, requireAuth } from '../middleware.js';
 import { imageUrl, orderId } from './helpers.js';
 import type { AuthUser } from '../types.js';
@@ -244,6 +244,11 @@ paymentsRouter.post('/intent', (req, res) => {
       .prepare('SELECT balance_cents, active FROM gift_cards WHERE code = ?')
       .get(body.giftCardCode) as { balance_cents: number; active: number } | undefined;
     if (!card || !card.active) throw badRequest('Invalid gift card');
+    // A valid-but-empty card can be checked for its balance, but not paid with —
+    // the gift-card analogue of an insufficient-funds card.
+    if (card.balance_cents <= 0) {
+      throw new ApiError(400, 'GIFT_CARD_EMPTY', 'This gift card has no balance remaining');
+    }
     amountDue = Math.max(0, order.total_cents - card.balance_cents);
   }
 

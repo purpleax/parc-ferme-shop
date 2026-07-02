@@ -688,6 +688,14 @@ describe('gift cards (carding target)', () => {
       .set('Authorization', `Bearer ${customerToken}`)
       .send({ orderId: order.body.order.id, giftCardCode: 'PF-GIFT-0000-0000' });
     expect(bad.status).toBe(400);
+
+    // An out-of-credit card can be checked, but not paid with.
+    const empty = await request(app)
+      .post('/api/payments/intent')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ orderId: order.body.order.id, giftCardCode: 'PF-GIFT-ZERO-0000' });
+    expect(empty.status).toBe(400);
+    expect(empty.body.error.code).toBe('GIFT_CARD_EMPTY');
   });
 });
 

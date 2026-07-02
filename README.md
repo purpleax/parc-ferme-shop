@@ -72,7 +72,7 @@ apply one at checkout (it's subtracted from the amount charged).
 | `PF-GIFT-FULL-0250` | Valid · $250.00 balance |
 | `PF-GIFT-GOLD-0100` | Valid · $100.00 balance |
 | `PF-GIFT-MINI-0025` | Valid · $25.00 balance |
-| `PF-GIFT-ZERO-0000` | Valid but out of credit ($0.00) |
+| `PF-GIFT-ZERO-0000` | Out of credit — balance check shows $0.00, but rejected at checkout (`GIFT_CARD_EMPTY`) |
 | `PF-GIFT-VOID-0000` | Denied — voided card (HTTP 409) |
 
 Any other `PF-GIFT-…` code is unknown (HTTP 404). Balances are static (never

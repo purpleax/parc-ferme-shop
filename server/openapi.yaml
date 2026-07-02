@@ -826,7 +826,7 @@ paths:
                   - payment-success
                   - payment-failure
         '400':
-          description: Order not payable / invalid gift card
+          description: Order not payable / invalid or empty gift card
           content:
             application/json:
               schema:

@@ -409,7 +409,7 @@ export const openapiSpec = {
       post: {
         tags: ['Payments'], summary: 'Create a mock payment intent for an order', security: [{ bearerAuth: [] }],
         requestBody: { required: true, ...json({ type: 'object', required: ['orderId'], properties: { orderId: { type: 'string', example: 'PF-1A7F2K' }, giftCardCode: { type: 'string', example: 'PF-GIFT-FULL-0250', description: 'Optional mock gift card — its balance is subtracted from the amount charged (capped at the order total).' } } }) },
-        responses: { '201': { description: 'Payment intent — amountCents is the charge after any gift-card credit (X-Payment-Event: payment-attempt)', headers: paymentEventHeader }, '400': errorResponse('Order not payable / invalid gift card'), '404': errorResponse('Order not found') },
+        responses: { '201': { description: 'Payment intent — amountCents is the charge after any gift-card credit (X-Payment-Event: payment-attempt)', headers: paymentEventHeader }, '400': errorResponse('Order not payable / invalid or empty gift card'), '404': errorResponse('Order not found') },
       },
     },
     '/api/payments/{paymentId}/confirm': {

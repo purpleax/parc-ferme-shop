@@ -60,6 +60,12 @@ export function Checkout() {
         method: 'POST',
         body: { code },
       });
+      // A valid card with no balance can't be paid with (insufficient balance).
+      if (res.balanceCents <= 0) {
+        setGift(null);
+        setGiftError('This gift card has no balance remaining.');
+        return;
+      }
       setGift({ code: res.code, balanceCents: res.balanceCents });
     } catch (err) {
       setGift(null);

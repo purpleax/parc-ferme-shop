@@ -54,6 +54,8 @@ container (must be running).
 - Customer: `ava@demo.dev` / `Customer123!` (also noah/imani/lucas@demo.dev / `Customer123!`)
 - Cards: `4242 4242 4242 4242` succeeds · `4000 0000 0000 0002` declines ·
   `4000 0000 0000 9995` insufficient funds.
+- Limited drops (bot-management demo): a `/drops` page + `GET /api/drops`, seeded with one
+  live drop and one upcoming (countdown). `npm run simulate -- --drop` snipes the live one.
 - Gift cards (mock): `PF-GIFT-FULL-0250` ($250) · `PF-GIFT-GOLD-0100` ($100) ·
   `PF-GIFT-MINI-0025` ($25) · `PF-GIFT-ZERO-0000` (out of credit — checks at $0 but
   rejected at checkout) · `PF-GIFT-VOID-0000` (denied/409). Last 4 digits = balance;

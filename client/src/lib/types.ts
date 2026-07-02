@@ -14,6 +14,7 @@ export interface Product {
   image: string;
   featured: boolean;
   active: boolean;
+  drop?: { at: string; perCustomer: number | null; live: boolean } | null;
   createdAt: string;
 }
 

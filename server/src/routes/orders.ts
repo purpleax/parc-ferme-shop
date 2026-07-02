@@ -105,11 +105,14 @@ ordersRouter.post('/', (req, res) => {
 
   const items = db
     .prepare(`
-      SELECT ci.product_id, ci.qty, p.name, p.slug, p.price_cents, p.stock, p.active
+      SELECT ci.product_id, ci.qty, p.name, p.slug, p.price_cents, p.stock, p.active, p.drop_at, p.drop_per_customer
       FROM cart_items ci JOIN products p ON p.id = ci.product_id
       WHERE ci.cart_id = ?
     `)
-    .all(body.cartId) as { product_id: number; qty: number; name: string; slug: string; price_cents: number; stock: number; active: number }[];
+    .all(body.cartId) as {
+      product_id: number; qty: number; name: string; slug: string; price_cents: number;
+      stock: number; active: number; drop_at: string | null; drop_per_customer: number | null;
+    }[];
 
   if (!db.prepare('SELECT id FROM carts WHERE id = ?').get(body.cartId)) throw notFound('Cart');
   if (items.length === 0) throw badRequest('Your cart is empty');
@@ -117,6 +120,21 @@ ordersRouter.post('/', (req, res) => {
     if (!item.active) throw badRequest(`"${item.name}" is no longer available`);
     if (item.qty > item.stock) {
       throw badRequest(`Only ${item.stock} of "${item.name}" left in stock`);
+    }
+    if (item.drop_at && new Date(item.drop_at).getTime() > Date.now()) {
+      throw badRequest(`"${item.name}" has not dropped yet`);
+    }
+    // Per-customer drop limit (anti-scalping): count this user's prior units of
+    // the product across all non-cancelled orders, plus what's in this order.
+    if (item.drop_per_customer != null) {
+      const already = (db.prepare(`
+        SELECT COALESCE(SUM(oi.qty), 0) AS n FROM order_items oi
+        JOIN orders o ON o.id = oi.order_id
+        WHERE o.user_id = ? AND oi.product_id = ? AND o.status != 'cancelled'
+      `).get(user.id, item.product_id) as { n: number }).n;
+      if (already + item.qty > item.drop_per_customer) {
+        throw badRequest(`Limited to ${item.drop_per_customer} of "${item.name}" per customer`);
+      }
     }
   }
 

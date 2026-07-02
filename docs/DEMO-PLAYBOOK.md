@@ -54,7 +54,7 @@ per demo.
 | A10 | Logging & request tracing | ✅ | Observability / SIEM | JSON access log + `X-Request-Id` end to end |
 | A11 | Payment carding (CC-VAL-*) | ✅ | NGWAF templates | `X-Payment-Event` header + `--carding` persona flood the confirm endpoint |
 | A12 | Gift-card carding (GC-VAL-*) | ✅ | NGWAF templates | `X-Giftcard-Event` header + `--giftcarding` persona flood the balance check |
-| B3 | Limited "drop" bot rush | ⛔ planned | Bot Management | Roadmap P4 |
+| A13 | Limited "drop" bot rush | ✅ | Bot Management | Challenge-gated add-to-cart on a limited drop + `--drop` sniping persona |
 | B4 | Promo-code brute force | ⛔ planned | NGWAF / rate limit | Roadmap P5 |
 | B5 | Review spam / XSS sink | ⛔ planned | WAF | Roadmap P6 |
 | B6 | Search-autocomplete velocity | ⛔ planned | Rate limiting | Roadmap P7 |
@@ -333,6 +333,32 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   subtracts the card's balance from the amount charged. It's an e-commerce nicety, not a
   security signal; selling gift cards is still deferred (see [DEMO-ENHANCEMENTS P2](DEMO-ENHANCEMENTS.md)).
 
+## A13 · Limited "drop" (bot rush vs. the challenge)
+
+- **Demonstrates:** the headline Bot Management story — a limited, timed release that bots
+  camp and flood to snipe stock, while the Fastly challenge lets real buyers through and
+  bounces the bots.
+- **Setup:** behind Fastly with Bot Management + embedded challenges enabled, and the
+  add-to-cart path (`POST /api/cart/*/items`) configured to require a challenge token (see
+  [FASTLY-BOT-MANAGEMENT.md](FASTLY-BOT-MANAGEMENT.md)). Build the client with
+  `VITE_FASTLY_CHALLENGE_FILE`.
+- **Run:**
+  ```bash
+  # Point a browser at /drops — one drop is live, one counts down. Add-to-cart is gated
+  # by the challenge badge. Then unleash the bot:
+  npm run simulate -- --drop --duration 120
+  ```
+  The `--drop` persona (a headless HTTP client — no browser, no challenge token) camps the
+  live drop and floods `POST /api/cart/{id}/items`. The store also enforces a per-customer
+  limit at checkout and refuses add-to-cart on a not-yet-live drop.
+- **Show in Fastly:** the bot's add-to-cart POSTs to the drop path blocked/challenged at the
+  edge (no token), while the browser session (with a token) succeeds. Ask Claude:
+  *"run `ngwaf_get_top_source_ips`"* / *"run `fastly_get_realtime_stats`"*.
+- **Talk track:** *"The drop is the honeypot for scalping bots — limited stock, a countdown,
+  real money. The bot floods add-to-cart the instant it goes live, but it's headless, so it
+  never gets a challenge token and the edge drops every one of its POSTs. The human, who
+  solved the challenge, walks through. Same endpoint, opposite outcome."*
+
 ---
 
 # Part B — Roadmap demos (planned, not yet built)
@@ -346,14 +372,14 @@ the Fastly control it feeds. Sketch of the eventual demo for each:
 |---|---|---|---|
 | ~~P2 · Gift cards~~ | ✅ shipped (balance check + mock redemption) — see [A12](#a12--gift-card-carding-balance-enumeration--gc-val-); selling deferred | NGWAF templated `GC-VAL-*` | `GiftcardBruteforce` |
 | ~~P3 · Payment carding~~ | ✅ shipped — see [A11](#a11--payment-carding-card-testing--cc-val-) | NGWAF templated `CC-VAL-*` | `CardFlood` |
-| **P4 · Limited drop** | Bot rush at drop time vs. a real buyer getting through the challenge | Bot Management challenge | `DropBot` |
+| ~~P4 · Limited drop~~ | ✅ shipped — see [A13](#a13--limited-drop-bot-rush-vs-the-challenge) | Bot Management challenge | `DropBot` |
 | **P5 · Promo codes** | High-cardinality code guessing → `X-Promo-Event` failures | Rate limiting / ATO-style | `PromoBrute` |
 | **P6 · Reviews (UGC)** | XSS/SQLi payloads + spam posted to review fields | WAF injection + content-spam | `ReviewSpam` |
 | **P7 · Search suggest** | Keystroke-rate autocomplete flood | Rate limiting / velocity | (extend shopper) |
 | **P8 · Order tracking** | Sequential order-ID enumeration → 404 burst | NGWAF / rate limit | `Enumerator` |
 | **P9 · Contact form** | Injection payloads at free-text fields | WAF injection | `attacker` |
 
-**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 (next) → the rest
+**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 ✅ → P5 (next) → the rest
 per demo. When one ships, move its row up into Part A with the concrete commands.
 
 ---
@@ -378,6 +404,7 @@ admin password comes from `ADMIN_PASSWORD` or is random-generated on first seed.
 | `--no-scraper` | off | Skip the scraper/honeypot persona |
 | `--carding` | off | Add the card-testing persona (A11 / CC-VAL demo) |
 | `--giftcarding` | off | Add the gift-card brute-force persona (A12 / GC-VAL demo) |
+| `--drop` | off | Add the drop-sniping bot persona (A13 / Bot Management demo) |
 | `--verbose` / `--quiet` | off | Per-request lines / suppress status line |
 
 **Key env vars:** `RESET_TEST_DOMAIN` (A7), `VITE_FASTLY_CHALLENGE_FILE` (A4),

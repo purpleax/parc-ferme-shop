@@ -84,9 +84,12 @@ router.post('/:cartId/items', (req, res) => {
     if (!db.prepare('SELECT id FROM carts WHERE id = ?').get(cartId)) throw notFound('Cart');
 
     const product = db
-      .prepare('SELECT id, stock, active FROM products WHERE id = ?')
-      .get(body.productId) as { id: number; stock: number; active: number } | undefined;
+      .prepare('SELECT id, stock, active, drop_at FROM products WHERE id = ?')
+      .get(body.productId) as { id: number; stock: number; active: number; drop_at: string | null } | undefined;
     if (!product || !product.active) throw notFound('Product');
+    if (product.drop_at && new Date(product.drop_at).getTime() > Date.now()) {
+      throw badRequest('This drop has not started yet');
+    }
 
     const existing = db
       .prepare('SELECT id, qty FROM cart_items WHERE cart_id = ? AND product_id = ?')

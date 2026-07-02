@@ -19,6 +19,8 @@ export interface ProductRow {
   image_seed: string;
   featured: number;
   active: number;
+  drop_at: string | null;
+  drop_per_customer: number | null;
   created_at: string;
 }
 
@@ -68,6 +70,9 @@ export function mapProduct(row: ProductRow) {
     image: imageUrl(row.image_seed),
     featured: row.featured === 1,
     active: row.active === 1,
+    drop: row.drop_at
+      ? { at: row.drop_at, perCustomer: row.drop_per_customer, live: new Date(row.drop_at).getTime() <= Date.now() }
+      : null,
     createdAt: row.created_at,
   };
 }

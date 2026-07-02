@@ -63,6 +63,9 @@ function Navbar() {
             <NavLink to="/shop?sort=newest" className={() => 'text-sm text-muted transition hover:text-snow'}>
               New arrivals
             </NavLink>
+            <NavLink to="/drops" className={navLink}>
+              Drops
+            </NavLink>
             <NavLink to="/information" className={navLink}>
               F1 history
             </NavLink>

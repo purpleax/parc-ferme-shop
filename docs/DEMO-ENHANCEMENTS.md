@@ -141,21 +141,23 @@ Reused the **existing** mock-payment flow — a header + a persona, no new UI.
 
 ---
 
-## Priority 4 — Limited "drop" (bot-management showcase)
+## Priority 4 — Limited "drop" (bot-management showcase)  ✅ SHIPPED
 
 The most visceral Bot Management story and very on-brand for F1 memorabilia.
 
-- **Data:** product flags `is_drop`, `drop_at` (timestamp), `drop_stock`, per-customer limit.
-- **Endpoints:** `GET /api/drops` (upcoming/live), plus enforce the per-customer limit in
-  the order path. Add-to-cart for drops is **already** gated by the Fastly challenge
-  integration — this feature gives that gate a reason to exist.
-- **UI:** a drop page with a live countdown ("Signed Senna helmet replica · 50 units ·
-  drops Sat 14:00 UTC") and a stock-remaining ticker.
-- **Simulator:** `DropBot` persona that camps the drop and floods add-to-cart at `drop_at`.
-- **Fastly:** Bot Management challenge holds the line while real users check out — the
-  demo is "watch the bot bounce off the challenge, watch the human get through."
-
-**Effort:** M–L (countdown + drop page are real UI). **Risk:** low.
+- **Done — data:** `drop_at` / `drop_per_customer` columns on products (guarded ALTER for
+  existing DBs). Seeded with one live drop and one upcoming. Drops are kept **out** of the
+  general catalogue.
+- **Done — endpoints:** `GET /api/drops` (upcoming + live, soonest first). Add-to-cart and
+  order creation reject a not-yet-live drop; order creation enforces the per-customer limit
+  (anti-scalping) by counting the customer's prior units.
+- **Done — UI:** a `/drops` page (nav-linked) with a live countdown, live/sold-out state, a
+  stock-remaining ticker, and challenge-gated add-to-cart.
+- **Done — simulator:** `DropBot` persona (`npm run simulate -- --drop`) camps the live drop
+  and floods add-to-cart.
+- **Fastly:** the add-to-cart challenge holds the line — a headless bot can't get a token, so
+  its POSTs are blocked at the edge while a real buyer gets through.
+- **Demo it:** [DEMO-PLAYBOOK.md → A13](DEMO-PLAYBOOK.md).
 
 ---
 
@@ -235,8 +237,8 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 1. ~~**Honeypot + shadow APIs** (P1)~~ ✅ shipped — two Fastly capabilities for the least effort.
 2. ~~**Payment carding header** (P3)~~ ✅ shipped — one header + persona over existing flow; unlocks CC-VAL-*.
 3. ~~**Gift cards** (P2)~~ ✅ shipped (balance check / GC-VAL-* + mock redemption at checkout) — selling deferred.
-4. **Limited drop** (P4) ← **next** — the headline Bot Management showcase.
-5. Fill in P5–P9 per the specific demo you're running.
+4. ~~**Limited drop** (P4)~~ ✅ shipped — the headline Bot Management showcase.
+5. Fill in P5–P9 per the specific demo you're running (P5 promo codes is the next unbuilt one).
 6. Authenticity polish as time allows — good for the CDN cache story.
 
 Each of P2–P9 is independent; nothing blocks anything else.

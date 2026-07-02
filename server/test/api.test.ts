@@ -101,6 +101,53 @@ describe('catalog', () => {
   });
 });
 
+describe('limited drops', () => {
+  it('lists drops but keeps them out of the general catalogue', async () => {
+    const drops = await request(app).get('/api/drops');
+    expect(drops.status).toBe(200);
+    expect(drops.body.items.length).toBe(2);
+    for (const d of drops.body.items) expect(d.drop).toBeTruthy();
+
+    // Drops are excluded from the normal product list (total stays at 24).
+    const catalog = await request(app).get('/api/products');
+    expect(catalog.body.total).toBe(24);
+    const slugs = catalog.body.items.map((p: { slug: string }) => p.slug);
+    expect(slugs.some((s: string) => s.includes('drop'))).toBe(false);
+  });
+
+  it('marks one drop live and one upcoming, and blocks add-to-cart before a drop is live', async () => {
+    const drops = (await request(app).get('/api/drops')).body.items as { id: number; drop: { live: boolean } }[];
+    const upcoming = drops.find((d) => !d.drop.live);
+    const live = drops.find((d) => d.drop.live);
+    expect(upcoming).toBeTruthy();
+    expect(live).toBeTruthy();
+
+    const cart = await request(app).post('/api/cart');
+    const cartId = cart.body.cart.id;
+    const early = await request(app).post(`/api/cart/${cartId}/items`).send({ productId: upcoming!.id, qty: 1 });
+    expect(early.status).toBe(400);
+    expect(early.headers['x-cart-event']).toBe('add-failure');
+
+    const ok = await request(app).post(`/api/cart/${cartId}/items`).send({ productId: live!.id, qty: 1 });
+    expect(ok.status).toBe(201);
+  });
+
+  it('enforces the per-customer limit at checkout', async () => {
+    const live = ((await request(app).get('/api/drops')).body.items as { id: number; drop: { live: boolean; perCustomer: number } }[])
+      .find((d) => d.drop.live && d.drop.perCustomer === 1)!;
+    const cart = await request(app).post('/api/cart');
+    const cartId = cart.body.cart.id;
+    // Two units of a one-per-customer drop.
+    await request(app).post(`/api/cart/${cartId}/items`).send({ productId: live.id, qty: 2 });
+    const order = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ cartId, shipping: { name: 'Ava', line1: '1 St', city: 'Portland', postalCode: '97209', country: 'US' } });
+    expect(order.status).toBe(400);
+    expect(order.body.error.message).toContain('per customer');
+  });
+});
+
 describe('cache control', () => {
   // `private` is what makes Fastly's default VCL bypass its cache; `no-store`
   // covers browser/intermediary caches.

@@ -469,6 +469,14 @@ paths:
       responses:
         '200':
           description: Featured products
+  /api/drops:
+    get:
+      tags:
+        - Catalog
+      summary: Limited drops (upcoming + live) — each product carries a drop {at, perCustomer, live}
+      responses:
+        '200':
+          description: Drops, soonest first
   /api/products/{slug}:
     get:
       tags:

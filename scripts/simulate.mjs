@@ -27,6 +27,7 @@
  *   --no-scraper     skip the scraper/bot persona (honeypot + shadow surface)
  *   --carding        add a card-testing persona (payment carding / CC-VAL demo)
  *   --giftcarding    add a gift-card brute-force persona (GC-VAL demo)
+ *   --drop           add a drop-sniping bot persona (bot-management demo)
  *   --verbose        log every request line
  *   --quiet          suppress the periodic status line
  *
@@ -56,6 +57,7 @@ const WITH_ADMIN = !has('no-admin');
 const WITH_SCRAPER = !has('no-scraper');
 const WITH_CARDING = has('carding');
 const WITH_GIFTCARDING = has('giftcarding');
+const WITH_DROP = has('drop');
 const VERBOSE = has('verbose');
 const QUIET = has('quiet');
 
@@ -152,6 +154,7 @@ const CANONICAL = [
   'POST /api/payments/:paymentId/confirm',
   'POST /api/newsletter',
   'POST /api/gift-cards/check',
+  'GET /api/drops',
   'GET /api/admin/stats',
   'GET /api/admin/products',
   'POST /api/admin/products',
@@ -665,6 +668,40 @@ class GiftcardBruteforce {
   }
 }
 
+// ----------------------------- drop-sniping bot persona -----------------------------
+// Camps the live limited drop and floods add-to-cart to grab units before real
+// buyers — the traffic Fastly Bot Management challenges are meant to stop. This
+// client never loads the frontend, so it can't obtain a challenge token; behind
+// Fastly, its add-to-cart POSTs to the drop should be blocked at the edge.
+
+class DropBot {
+  constructor(id) {
+    this.name = `dropbot-${id}`;
+    this.token = null;
+  }
+
+  async session() {
+    const drops = await call(this, 'GET', '/api/drops', 'GET /api/drops');
+    const live = (drops.json?.items ?? []).filter((d) => d.drop?.live && d.stock > 0);
+    if (live.length === 0) return; // nothing live to snipe right now
+    const target = pick(live);
+
+    const rounds = randInt(2, 4);
+    for (let r = 0; r < rounds; r++) {
+      const cart = await call(this, 'POST', '/api/cart', 'POST /api/cart');
+      if (cart.status !== 201) continue;
+      const cartId = cart.json.cart.id;
+      const grabs = randInt(4, 12);
+      for (let i = 0; i < grabs; i++) {
+        await call(this, 'POST', `/api/cart/${cartId}/items`, 'POST /api/cart/:cartId/items', {
+          body: { productId: target.id, qty: 1 },
+        });
+        await sleep(randInt(20, 120)); // fast, bot-like
+      }
+    }
+  }
+}
+
 // ----------------------------- runner -----------------------------
 
 let running = true;
@@ -778,7 +815,7 @@ const health = await preflight();
 console.log(c.bold(`\nParc Fermé traffic simulator → ${BASE}`));
 console.log(
   c.dim(
-    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''} · ` +
+    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
       (LOOPS !== null ? `${LOOPS} session(s) each` : `${DURATION_MS / 1000}s`) +
       ` · think ${DELAY_MIN}-${DELAY_MAX}ms`
   )
@@ -792,6 +829,7 @@ if (WITH_ADMIN) actors.push(new Admin());
 if (WITH_SCRAPER) actors.push(new Scraper(1));
 if (WITH_CARDING) actors.push(new CardFlood(1));
 if (WITH_GIFTCARDING) actors.push(new GiftcardBruteforce(1));
+if (WITH_DROP) actors.push(new DropBot(1));
 
 await Promise.all(actors.map((a) => runActor(a)));
 

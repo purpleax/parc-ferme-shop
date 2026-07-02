@@ -88,6 +88,10 @@ function migrate(db: Db) {
       image_seed TEXT NOT NULL,
       featured INTEGER NOT NULL DEFAULT 0,
       active INTEGER NOT NULL DEFAULT 1,
+      -- Limited "drop": drop_at is the go-live time (NULL = not a drop);
+      -- drop_per_customer caps how many units one customer may buy.
+      drop_at TEXT,
+      drop_per_customer INTEGER,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -174,6 +178,20 @@ function migrate(db: Db) {
     CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
     CREATE INDEX IF NOT EXISTS idx_reset_tokens_user ON password_reset_tokens(user_id);
   `);
+
+  // Additive column migrations for DBs created before a column existed. CREATE
+  // TABLE above covers fresh DBs; these cover existing ones. Duplicate-column
+  // errors are expected and ignored.
+  for (const alter of [
+    'ALTER TABLE products ADD COLUMN drop_at TEXT',
+    'ALTER TABLE products ADD COLUMN drop_per_customer INTEGER',
+  ]) {
+    try {
+      db.exec(alter);
+    } catch {
+      // column already exists
+    }
+  }
 }
 
 export const db = createDb(config.dbPath);

@@ -201,6 +201,24 @@ export function seedDatabase(db: Db) {
   });
   seedOrders();
 
+  // Limited drops — their own section (GET /api/drops), kept out of the general
+  // catalogue. One live now (for the bot-flood demo), one upcoming (countdown).
+  const insertDrop = db.prepare(`
+    INSERT INTO products (sku, slug, name, description, price_cents, category_id, stock,
+      badge, image_seed, featured, drop_at, drop_per_customer, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'Drop', ?, 0, datetime('now', ?), ?, datetime('now'))
+  `);
+  const drops: { sku: string; name: string; cat: string; price: number; stock: number; dropOffset: string; perCustomer: number; description: string }[] = [
+    { sku: 'PF-DR-001', name: 'Senna Legacy Signed Tribute Helmet — Drop', cat: 'helmets', price: 45000, stock: 8, dropOffset: '-30 minutes', perCustomer: 1,
+      description: 'A numbered tribute helmet hand-signed under authentication, released in a single limited drop of eight. One per customer — no exceptions, no restocks.' },
+    { sku: 'PF-DR-002', name: 'Midnight Grid 2026 Launch Cap — Drop', cat: 'collectibles', price: 6500, stock: 25, dropOffset: '+2 days', perCustomer: 2,
+      description: 'The launch-livery cap in a blacked-out midnight colourway, released only at the drop. Twenty-five pieces, two per customer, gone the moment the clock hits zero.' },
+  ];
+  for (const d of drops) {
+    const slug = slugify(d.name);
+    insertDrop.run(d.sku, slug, d.name, d.description, d.price, categoryIds.get(d.cat), d.stock, slug, d.dropOffset, d.perCustomer);
+  }
+
   // Gift cards — documented test codes with distinct outcomes, mirroring the
   // test credit cards. The last four digits encode the dollar balance. Everything
   // else in the PF-GIFT-XXXX-XXXX space is unknown, so a brute-force check mostly
@@ -220,6 +238,7 @@ export function seedDatabase(db: Db) {
   return {
     categories: categories.length,
     products: products.length,
+    drops: drops.length,
     users: 2 + extraCustomers.length,
     orders: demoOrders.length,
     giftCards: giftCards.length,

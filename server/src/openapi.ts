@@ -311,6 +311,9 @@ export const openapiSpec = {
     '/api/products/featured': {
       get: { tags: ['Catalog'], summary: 'Featured products', responses: { '200': { description: 'Featured products' } } },
     },
+    '/api/drops': {
+      get: { tags: ['Catalog'], summary: 'Limited drops (upcoming + live) — each product carries a drop {at, perCustomer, live}', responses: { '200': { description: 'Drops, soonest first' } } },
+    },
     '/api/products/{slug}': {
       get: {
         tags: ['Catalog'],

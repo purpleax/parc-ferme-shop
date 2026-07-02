@@ -79,7 +79,9 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   bulk test scripts can generate success signals. Every auth
   response sets an **`X-Auth-Event`** header — `login|register|password-reset` ×
   `attempt|success|failure` — for Fastly NGWAF ATO templated rules), `catalog` (products/categories/search/filter/sort/
-  paginate), `images` (serves `server/public/products/*.jpg` real photos, falls back to a
+  paginate; plus `GET /api/drops` — limited drops via the `drop_at`/`drop_per_customer`
+  product columns, kept **out** of the general catalogue; not-live drops reject at
+  add-to-cart and order, with a per-customer limit enforced at checkout), `images` (serves `server/public/products/*.jpg` real photos, falls back to a
   deterministic generated SVG; both `Cache-Control: max-age=86400, immutable`), `cart`
   (add-to-cart sets **`X-Cart-Event`** `add-success|failure`), `orders` (orders + mock
   payments: Luhn check, derive brand/last4, **discard card**, decrement stock, clear cart;

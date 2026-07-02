@@ -225,6 +225,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `GET /api/categories` | — | Categories with product counts |
 | `GET /api/products` | — | List/search/filter/sort/paginate products |
 | `GET /api/products/featured` | — | Homepage featured set |
+| `GET /api/drops` | — | Limited drops (upcoming + live) — bot-management target |
 | `GET /api/products/{slug}` | — | Product detail + related |
 | `GET /api/images/products/{seed}.svg` | — | Cacheable generated product art |
 | `POST /api/cart` | — | Create anonymous cart |
@@ -289,6 +290,9 @@ curl -sI http://localhost:4000/api/images/products/monaco-hairpin-fine-art-print
 - 6 categories (Helmets, Race-Worn, Scale Models, Car Parts, Prints & Art,
   Collectibles), 24 F1 memorabilia products (prices, sale prices, badges,
   ratings, stock levels)
+- 2 limited **drops** (one live, one upcoming) shown on `/drops` — kept out of the
+  general catalogue; the live one is capped at 1 per customer
+- 5 test gift cards (see the table above)
 - 1 admin + 4 customers (credentials above)
 - 5 historical orders in various statuses, with payments — so order history,
   the admin dashboard and customer lifetime-spend are populated immediately
@@ -350,6 +354,7 @@ form (no semicolon) so it's exported to the process.
 | `--no-scraper` | off | Skip the scraper/bot persona (honeypot + shadow surface) |
 | `--carding` | off | Add a card-testing persona (payment carding / CC-VAL demo) |
 | `--giftcarding` | off | Add a gift-card brute-force persona (GC-VAL demo) |
+| `--drop` | off | Add a drop-sniping bot persona (bot-management demo) |
 | `--verbose` | off | Log every request line |
 | `--quiet` | off | Suppress the periodic status line |
 
@@ -361,6 +366,11 @@ The `--carding` persona authenticates, stands up one pending order, then floods
 `POST /api/payments/{id}/confirm` with rotating card numbers — mostly declines and
 invalid numbers, the odd success — generating the `X-Payment-Event` attempt/failure/
 success mix Fastly NGWAF card-testing rules watch for.
+
+The `--drop` persona camps the live limited drop and floods `POST /api/cart/{id}/items`
+to grab units before real buyers. As a headless client it can't obtain a Fastly Bot
+Management challenge token, so behind Fastly its add-to-cart POSTs are blocked at the
+edge — the demo is watching the bot bounce off the challenge while a real buyer gets through.
 
 Ctrl-C stops early and still prints the coverage report. **Heads-up:** the API does
 no rate limiting of its own — that's handled at the edge by Fastly, so sustained

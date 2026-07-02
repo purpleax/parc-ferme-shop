@@ -14,6 +14,7 @@ import { OrderConfirmation } from './pages/OrderConfirmation';
 import { AccountOrders } from './pages/AccountOrders';
 import { Login, Register, ForgotPassword, ResetPassword } from './pages/Auth';
 import { Information } from './pages/Information';
+import { Drops } from './pages/Drops';
 import { GiftCards } from './pages/GiftCards';
 import { About } from './pages/About';
 import { NotFound } from './pages/NotFound';
@@ -49,6 +50,7 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route path="/" element={<Home />} />
                 <Route path="/shop" element={<Shop />} />
+                <Route path="/drops" element={<Drops />} />
                 <Route path="/product/:slug" element={<ProductDetail />} />
                 <Route path="/cart" element={<CartPage />} />
                 <Route

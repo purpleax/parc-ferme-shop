@@ -11,7 +11,7 @@ router.get('/categories', (_req, res) => {
   const rows = db
     .prepare(`
       SELECT c.id, c.slug, c.name, c.description, c.image_seed,
-        (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.active = 1) AS product_count
+        (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.active = 1 AND p.drop_at IS NULL) AS product_count
       FROM categories c ORDER BY c.name
     `)
     .all() as {
@@ -41,7 +41,8 @@ const listSchema = z.object({
 
 router.get('/products', (req, res) => {
   const q = parse(listSchema, req.query);
-  const where: string[] = ['p.active = 1'];
+  // Drops live in their own section (GET /api/drops), not the general catalogue.
+  const where: string[] = ['p.active = 1', 'p.drop_at IS NULL'];
   const params: Record<string, unknown> = {};
 
   if (q.search) {
@@ -89,20 +90,28 @@ router.get('/products', (req, res) => {
 
 router.get('/products/featured', (_req, res) => {
   const rows = db
-    .prepare(`${PRODUCT_SELECT} WHERE p.active = 1 AND p.featured = 1 ORDER BY p.rating_count DESC LIMIT 8`)
+    .prepare(`${PRODUCT_SELECT} WHERE p.active = 1 AND p.drop_at IS NULL AND p.featured = 1 ORDER BY p.rating_count DESC LIMIT 8`)
+    .all() as ProductRow[];
+  res.json({ items: rows.map(mapProduct) });
+});
+
+// Limited drops (their own section): upcoming + live, soonest first.
+router.get('/drops', (_req, res) => {
+  const rows = db
+    .prepare(`${PRODUCT_SELECT} WHERE p.active = 1 AND p.drop_at IS NOT NULL ORDER BY p.drop_at ASC`)
     .all() as ProductRow[];
   res.json({ items: rows.map(mapProduct) });
 });
 
 router.get('/products/:slug', (req, res) => {
   const slug = parse(z.string().min(1).max(120), req.params.slug);
-  const row = db.prepare(`${PRODUCT_SELECT} WHERE p.slug = ? AND p.active = 1`).get(slug) as
+  const row = db.prepare(`${PRODUCT_SELECT} WHERE p.slug = ? AND p.active = 1 AND p.drop_at IS NULL`).get(slug) as
     | ProductRow
     | undefined;
   if (!row) throw notFound('Product');
   const related = db
     .prepare(
-      `${PRODUCT_SELECT} WHERE p.category_id = ? AND p.id != ? AND p.active = 1 ORDER BY p.rating_count DESC LIMIT 4`
+      `${PRODUCT_SELECT} WHERE p.category_id = ? AND p.id != ? AND p.active = 1 AND p.drop_at IS NULL ORDER BY p.rating_count DESC LIMIT 4`
     )
     .all(row.category_id, row.id) as ProductRow[];
   res.json({ product: mapProduct(row), related: related.map(mapProduct) });

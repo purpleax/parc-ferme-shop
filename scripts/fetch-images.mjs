@@ -45,7 +45,7 @@ const MANIFEST = [
   { seed: 'night-race-photography-marina-bay', queries: ['Marina Bay Street Circuit', 'Singapore Grand Prix'], idx: 0 },
   { seed: 'podium-champagne-signed-magnum', queries: ['Formula One podium champagne', 'Grand Prix podium celebration'], idx: 0 },
   { seed: 'pit-board-final-lap-display', queries: ['pit board racing', 'Formula One pit lane', 'Formula One pit wall'], idx: 0 },
-  { seed: 'team-cap-2026-limited-edition', queries: ['Formula One cap', 'racing fans grandstand', 'Formula One podium celebration'], idx: 0 },
+  { seed: 'team-cap-2026-limited-edition', queries: ['baseball cap black', 'baseball cap', 'trucker cap'], idx: 1 },
   { seed: 'paddock-pass-collection-1984-1999', queries: ['Formula One paddock', 'Formula One garage'], idx: 0 },
   // category tiles
   { seed: 'cat-helmets', queries: ['Formula One helmets collection', 'Formula One helmet display'], idx: 0 },

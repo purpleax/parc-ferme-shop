@@ -58,7 +58,7 @@ export function OrderConfirmation() {
           <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd>{formatPrice(order.taxCents)}</dd></div>
           {order.payment && order.payment.amountCents < order.totalCents && (
             <div className="flex justify-between text-emerald-400">
-              <dt>Gift card</dt><dd>−{formatPrice(order.totalCents - order.payment.amountCents)}</dd>
+              <dt>Discount</dt><dd>−{formatPrice(order.totalCents - order.payment.amountCents)}</dd>
             </div>
           )}
           <div className="flex justify-between pt-2 text-base font-semibold"><dt>Total</dt><dd>{formatPrice(order.totalCents)}</dd></div>

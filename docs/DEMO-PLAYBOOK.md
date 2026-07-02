@@ -55,6 +55,7 @@ per demo.
 | A11 | Payment carding (CC-VAL-*) | ✅ | NGWAF templates | `X-Payment-Event` header + `--carding` persona flood the confirm endpoint |
 | A12 | Gift-card carding (GC-VAL-*) | ✅ | NGWAF templates | `X-Giftcard-Event` header + `--giftcarding` persona flood the balance check |
 | A13 | Limited "drop" bot rush | ✅ | Bot Management | Challenge-gated add-to-cart on a limited drop + `--drop` sniping persona |
+| A14 | Promo-code brute-forcing | ✅ | Rate limiting / velocity | `X-Promo-Event` header + `--promo` persona guess codes at the validation endpoint |
 | B4 | Promo-code brute force | ⛔ planned | NGWAF / rate limit | Roadmap P5 |
 | B5 | Review spam / XSS sink | ⛔ planned | WAF | Roadmap P6 |
 | B6 | Search-autocomplete velocity | ⛔ planned | Rate limiting | Roadmap P7 |
@@ -359,6 +360,35 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   never gets a challenge token and the edge drops every one of its POSTs. The human, who
   solved the challenge, walks through. Same endpoint, opposite outcome."*
 
+## A14 · Promo-code brute-forcing (code guessing)
+
+- **Demonstrates:** promo-code enumeration — bots guessing discount codes against a public
+  validation endpoint, mostly failing with the occasional valid hit (a live code they can
+  now spend).
+- **Setup:** behind Fastly with a rate-limit / velocity rule on `X-Promo-Event: promo-failure`
+  per source IP (custom signal — same shape as the templated card/gift-card rules).
+- **Run:**
+  ```bash
+  npm run simulate -- --promo --duration 120
+  # or by hand:
+  curl -sI -X POST http://localhost:4000/api/checkout/promo \
+    -H 'content-type: application/json' -d '{"code":"PITSTOP10"}' | grep -i x-promo-event
+  #   valid code → promo-success (200 + terms) ; unknown → promo-failure (404) ; expired → 409
+  ```
+  The authentic surface is the **"apply promo code"** field at checkout — the endpoint a real
+  shopper hits once, and exactly what the persona floods. Test codes: `PITSTOP10` (10% off),
+  `DRS15` (15% off), `BOXBOX` ($20 off), `PODIUM25` (25% off orders over $200), `GRIDGONE`
+  (expired → 409).
+- **Show in Fastly:** the check-failure rate per source IP and a velocity rule tripping.
+  Ask Claude: *"run `ngwaf_get_top_source_ips`"* / *"run `ngwaf_get_top_paths`"*.
+- **Talk track:** *"A discount code is money. A shopper validates one code; a bot validates
+  thousands. The origin tags every attempt with its outcome, so the edge sees a wall of
+  `promo-failure` from one source — and the rare `promo-success` is a working code the
+  attacker just discovered. Rate-limit the failures and the guessing game is over."*
+- **Redemption:** a valid code is applied at checkout via `POST /api/payments/intent`
+  (`promoCode`) — its discount comes off the amount charged, before any gift card. That's the
+  e-commerce feature; the security signal is the guessing volume at the validation endpoint.
+
 ---
 
 # Part B — Roadmap demos (planned, not yet built)
@@ -373,14 +403,14 @@ the Fastly control it feeds. Sketch of the eventual demo for each:
 | ~~P2 · Gift cards~~ | ✅ shipped (balance check + mock redemption) — see [A12](#a12--gift-card-carding-balance-enumeration--gc-val-); selling deferred | NGWAF templated `GC-VAL-*` | `GiftcardBruteforce` |
 | ~~P3 · Payment carding~~ | ✅ shipped — see [A11](#a11--payment-carding-card-testing--cc-val-) | NGWAF templated `CC-VAL-*` | `CardFlood` |
 | ~~P4 · Limited drop~~ | ✅ shipped — see [A13](#a13--limited-drop-bot-rush-vs-the-challenge) | Bot Management challenge | `DropBot` |
-| **P5 · Promo codes** | High-cardinality code guessing → `X-Promo-Event` failures | Rate limiting / ATO-style | `PromoBrute` |
+| ~~P5 · Promo codes~~ | ✅ shipped — see [A14](#a14--promo-code-brute-forcing-code-guessing) | Rate limiting / velocity | `PromoBruteforce` |
 | **P6 · Reviews (UGC)** | XSS/SQLi payloads + spam posted to review fields | WAF injection + content-spam | `ReviewSpam` |
 | **P7 · Search suggest** | Keystroke-rate autocomplete flood | Rate limiting / velocity | (extend shopper) |
 | **P8 · Order tracking** | Sequential order-ID enumeration → 404 burst | NGWAF / rate limit | `Enumerator` |
 | **P9 · Contact form** | Injection payloads at free-text fields | WAF injection | `attacker` |
 
-**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 ✅ → P5 (next) → the rest
-per demo. When one ships, move its row up into Part A with the concrete commands.
+**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 ✅ → P5 ✅ → P6 (next) →
+the rest per demo. When one ships, move its row up into Part A with the concrete commands.
 
 ---
 
@@ -405,6 +435,7 @@ admin password comes from `ADMIN_PASSWORD` or is random-generated on first seed.
 | `--carding` | off | Add the card-testing persona (A11 / CC-VAL demo) |
 | `--giftcarding` | off | Add the gift-card brute-force persona (A12 / GC-VAL demo) |
 | `--drop` | off | Add the drop-sniping bot persona (A13 / Bot Management demo) |
+| `--promo` | off | Add the promo-code brute-force persona (A14 / promo-abuse demo) |
 | `--verbose` / `--quiet` | off | Per-request lines / suppress status line |
 
 **Key env vars:** `RESET_TEST_DOMAIN` (A7), `VITE_FASTLY_CHALLENGE_FILE` (A4),

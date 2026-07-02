@@ -78,6 +78,22 @@ apply one at checkout (it's subtracted from the amount charged).
 Any other `PF-GIFT-…` code is unknown (HTTP 404). Balances are static (never
 decremented) — the cards are reusable by design.
 
+### Test promo codes (mock)
+
+Validate a code at checkout (the "apply promo code" field) or via
+`POST /api/checkout/promo`. A valid code's discount is taken off the amount charged
+at payment, before any gift card.
+
+| Code | Result |
+|---|---|
+| `PITSTOP10` | Valid · 10% off |
+| `DRS15` | Valid · 15% off |
+| `BOXBOX` | Valid · $20 off |
+| `PODIUM25` | Valid · 25% off, orders over $200 only (`PROMO_MIN_SUBTOTAL` below that) |
+| `GRIDGONE` | Expired — denied (HTTP 409) |
+
+Any other code is unknown (HTTP 404). Nothing is decremented — codes are reusable.
+
 ---
 
 ## 1. Architecture
@@ -156,9 +172,10 @@ Prices are integers in cents. Checkout: cart → `POST /api/orders` (creates a
 `pending_payment` order with a snapshot of items + totals: 8% tax, $8 shipping,
 free over $250) → `POST /api/payments/intent` → `POST /api/payments/{id}/confirm`
 with the mock card → order becomes `paid`, stock decrements, cart empties.
-A **mock gift card** can be applied at checkout: `intent` takes an optional
-`giftCardCode` and subtracts its made-up balance from the amount charged (capped at
-the total; no balance decrement — reusable by design).
+A **promo code** and/or a **mock gift card** can be applied at checkout: `intent`
+takes optional `promoCode` and `giftCardCode` and subtracts the promo discount (then
+the gift-card balance) from the amount charged. Neither is decremented — both are
+reusable by design.
 Admins progress orders through `paid → shipped → delivered` (or `cancelled`).
 
 ## 2. Project structure
@@ -238,6 +255,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `POST /api/payments/{id}/confirm` | JWT | Confirm with mock card (402 on decline) |
 | `POST /api/newsletter` | — | Subscribe (bot demo target — rate limited at the edge) |
 | `POST /api/gift-cards/check` | — | Check a gift-card balance (carding demo target) |
+| `POST /api/checkout/promo` | — | Validate a promo code (code-brute-forcing demo target) |
 | `GET /api/admin/stats` | admin | Dashboard metrics |
 | `GET/POST /api/admin/products` · `PUT/DELETE /api/admin/products/{id}` | admin | Product management (soft delete) |
 | `GET /api/admin/orders[?status=]` · `GET/PATCH /api/admin/orders/{id}` | admin | Order viewing + status updates |
@@ -250,8 +268,9 @@ NGWAF ATO templated rules) can key off the origin's outcome: `login-success` /
 Every abuse-prone use case sets a matching outcome header on the same
 `X-<Domain>-Event` convention, so a Fastly rule can key off the origin's verdict:
 `X-Payment-Event` (card testing / CC-VAL), `X-Giftcard-Event` (gift-card / GC-VAL),
-`X-Order-Event` (checkout), `X-Cart-Event` (add-to-cart), and `X-Newsletter-Event`
-(signup spam). **See [docs/OUTCOME-HEADERS.md](docs/OUTCOME-HEADERS.md)** for the full
+`X-Promo-Event` (promo-code guessing), `X-Order-Event` (checkout), `X-Cart-Event`
+(add-to-cart), and `X-Newsletter-Event` (signup spam). **See
+[docs/OUTCOME-HEADERS.md](docs/OUTCOME-HEADERS.md)** for the full
 table of headers → values → the Fastly rule each feeds.
 
 ### Example curl commands
@@ -292,7 +311,7 @@ curl -sI http://localhost:4000/api/images/products/monaco-hairpin-fine-art-print
   ratings, stock levels)
 - 2 limited **drops** (one live, one upcoming) shown on `/drops` — kept out of the
   general catalogue; the live one is capped at 1 per customer
-- 5 test gift cards (see the table above)
+- 5 test gift cards + 5 test promo codes (see the tables above)
 - 1 admin + 4 customers (credentials above)
 - 5 historical orders in various statuses, with payments — so order history,
   the admin dashboard and customer lifetime-spend are populated immediately
@@ -354,6 +373,7 @@ form (no semicolon) so it's exported to the process.
 | `--no-scraper` | off | Skip the scraper/bot persona (honeypot + shadow surface) |
 | `--carding` | off | Add a card-testing persona (payment carding / CC-VAL demo) |
 | `--giftcarding` | off | Add a gift-card brute-force persona (GC-VAL demo) |
+| `--promo` | off | Add a promo-code brute-force persona (promo-abuse demo) |
 | `--drop` | off | Add a drop-sniping bot persona (bot-management demo) |
 | `--verbose` | off | Log every request line |
 | `--quiet` | off | Suppress the periodic status line |
@@ -361,6 +381,10 @@ form (no semicolon) so it's exported to the process.
 The `--giftcarding` persona floods `POST /api/gift-cards/check` with rotating
 `PF-GIFT-XXXX-XXXX` codes — almost all unknown (404 / `giftcard-check-failure`), the
 odd seeded one hitting a real card (200 / `giftcard-check-success`).
+
+The `--promo` persona floods `POST /api/checkout/promo` with rotating guessed codes —
+almost all unknown (404 / `promo-failure`), the odd seeded one hitting a real code
+(200 / `promo-success`) — the code-guessing pattern an edge velocity rule watches for.
 
 The `--carding` persona authenticates, stands up one pending order, then floods
 `POST /api/payments/{id}/confirm` with rotating card numbers — mostly declines and

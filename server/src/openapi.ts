@@ -49,6 +49,15 @@ const giftcardEventHeader = {
   },
 };
 
+// Origin-set header for Fastly promo-abuse rules: the outcome of a promo-code
+// validation. A velocity of promo-failure from one source is the brute-force tell.
+const promoEventHeader = {
+  'X-Promo-Event': {
+    description: 'Promo-code validation outcome signal for Fastly promo-abuse/velocity rules',
+    schema: { type: 'string', enum: ['promo-success', 'promo-failure'] },
+  },
+};
+
 // Outcome signals for the remaining public abuse-prone actions — one header per
 // use case for Fastly WAF/bot rules, following the X-<Domain>-Event convention.
 const orderEventHeader = {
@@ -127,6 +136,7 @@ export const openapiSpec = {
     { name: 'Payments' },
     { name: 'Admin' },
     { name: 'Marketing' },
+    { name: 'Promotions' },
   ],
   components: {
     securitySchemes: {
@@ -411,8 +421,8 @@ export const openapiSpec = {
     '/api/payments/intent': {
       post: {
         tags: ['Payments'], summary: 'Create a mock payment intent for an order', security: [{ bearerAuth: [] }],
-        requestBody: { required: true, ...json({ type: 'object', required: ['orderId'], properties: { orderId: { type: 'string', example: 'PF-1A7F2K' }, giftCardCode: { type: 'string', example: 'PF-GIFT-FULL-0250', description: 'Optional mock gift card — its balance is subtracted from the amount charged (capped at the order total).' } } }) },
-        responses: { '201': { description: 'Payment intent — amountCents is the charge after any gift-card credit (X-Payment-Event: payment-attempt)', headers: paymentEventHeader }, '400': errorResponse('Order not payable / invalid or empty gift card'), '404': errorResponse('Order not found') },
+        requestBody: { required: true, ...json({ type: 'object', required: ['orderId'], properties: { orderId: { type: 'string', example: 'PF-1A7F2K' }, promoCode: { type: 'string', example: 'PITSTOP10', description: 'Optional promo code — its discount is subtracted from the amount charged. Applied before any gift card.' }, giftCardCode: { type: 'string', example: 'PF-GIFT-FULL-0250', description: 'Optional mock gift card — its balance is subtracted from the amount charged (capped at the order total).' } } }) },
+        responses: { '201': { description: 'Payment intent — amountCents is the charge after any promo discount and gift-card credit (X-Payment-Event: payment-attempt)', headers: paymentEventHeader }, '400': errorResponse('Order not payable / invalid promo / invalid or empty gift card'), '404': errorResponse('Order not found') },
       },
     },
     '/api/payments/{paymentId}/confirm': {
@@ -471,6 +481,37 @@ export const openapiSpec = {
           '400': errorResponse('Malformed code'),
           '404': errorResponse('Unknown gift card (X-Giftcard-Event: giftcard-check-failure)'),
           '409': errorResponse('Voided gift card (X-Giftcard-Event: giftcard-check-failure)'),
+        },
+      },
+    },
+    '/api/checkout/promo': {
+      post: {
+        tags: ['Promotions'],
+        summary: 'Validate a promo code (code-brute-forcing demo target)',
+        description:
+          'Returns the discount terms for a valid, active code, 404 for an unknown one, 409 for a known-but-expired one. Sets X-Promo-Event (promo-success|promo-failure) for Fastly promo-abuse/velocity rules. A valid code can be applied at checkout via POST /api/payments/intent. Test codes: PITSTOP10 (10% off) · DRS15 (15% off) · BOXBOX ($20 off) · PODIUM25 (25% off orders over $200) · GRIDGONE (expired).',
+        requestBody: {
+          required: true,
+          ...json({ type: 'object', required: ['code'], properties: { code: { type: 'string', example: 'PITSTOP10' } } }),
+        },
+        responses: {
+          '200': {
+            description: 'Valid promo code (X-Promo-Event: promo-success)',
+            headers: promoEventHeader,
+            ...json({
+              type: 'object',
+              properties: {
+                valid: { type: 'boolean' },
+                code: { type: 'string' },
+                kind: { type: 'string', enum: ['percent', 'fixed'] },
+                value: { type: 'integer', description: 'percent = points off; fixed = cents off' },
+                minSubtotalCents: { type: 'integer' },
+              },
+            }),
+          },
+          '400': errorResponse('Malformed code'),
+          '404': errorResponse('Unknown promo code (X-Promo-Event: promo-failure)'),
+          '409': errorResponse('Expired promo code (X-Promo-Event: promo-failure)'),
         },
       },
     },

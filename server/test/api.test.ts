@@ -746,6 +746,94 @@ describe('gift cards (carding target)', () => {
   });
 });
 
+describe('promo codes (brute-force target)', () => {
+  it('returns discount terms and a success signal for a valid code', async () => {
+    const res = await request(app).post('/api/checkout/promo').send({ code: 'PITSTOP10' });
+    expect(res.status).toBe(200);
+    expect(res.body.valid).toBe(true);
+    expect(res.body.kind).toBe('percent');
+    expect(res.body.value).toBe(10);
+    expect(res.headers['x-promo-event']).toBe('promo-success');
+  });
+
+  it('normalises lower-case input to the stored code', async () => {
+    const res = await request(app).post('/api/checkout/promo').send({ code: 'boxbox' });
+    expect(res.status).toBe(200);
+    expect(res.body.code).toBe('BOXBOX');
+    expect(res.body.kind).toBe('fixed');
+    expect(res.body.value).toBe(2000);
+  });
+
+  it('denies an expired code with a distinct 409 + failure signal', async () => {
+    const res = await request(app).post('/api/checkout/promo').send({ code: 'GRIDGONE' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PROMO_EXPIRED');
+    expect(res.headers['x-promo-event']).toBe('promo-failure');
+  });
+
+  it('404s with a failure signal for an unknown code', async () => {
+    const res = await request(app).post('/api/checkout/promo').send({ code: 'NOTACODE' });
+    expect(res.status).toBe(404);
+    expect(res.headers['x-promo-event']).toBe('promo-failure');
+  });
+
+  it('rejects a malformed code with a 400', async () => {
+    const res = await request(app).post('/api/checkout/promo').send({ code: 'no!' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('applies a promo discount to the amount charged at payment intent', async () => {
+    const created = await request(app).post('/api/cart');
+    const cartId = created.body.cart.id;
+    const products = await request(app).get('/api/products');
+    const product = products.body.items.find((p: { stock: number }) => p.stock >= 1);
+    await request(app).post(`/api/cart/${cartId}/items`).send({ productId: product.id, qty: 1 });
+    const order = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ cartId, shipping: { name: 'Ava Chen', line1: '14 Foundry Lane', city: 'Portland', postalCode: '97209', country: 'US' } });
+    const total = order.body.order.totalCents;
+    const subtotal = order.body.order.subtotalCents;
+
+    const intent = await request(app)
+      .post('/api/payments/intent')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ orderId: order.body.order.id, promoCode: 'PITSTOP10' }); // 10% off subtotal
+    expect(intent.status).toBe(201);
+    expect(intent.body.payment.amountCents).toBe(Math.max(0, total - Math.round(subtotal * 0.1)));
+
+    // An unknown promo is rejected rather than silently ignored.
+    const bad = await request(app)
+      .post('/api/payments/intent')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ orderId: order.body.order.id, promoCode: 'NOTACODE' });
+    expect(bad.status).toBe(400);
+  });
+
+  it('rejects a min-subtotal code below its threshold at payment intent', async () => {
+    // A single cheap item won't clear PODIUM25's $200 minimum.
+    const created = await request(app).post('/api/cart');
+    const cartId = created.body.cart.id;
+    const products = await request(app).get('/api/products?pageSize=48');
+    const cheap = products.body.items
+      .filter((p: { stock: number; priceCents: number }) => p.stock >= 1 && p.priceCents < 20000)
+      .sort((a: { priceCents: number }, b: { priceCents: number }) => a.priceCents - b.priceCents)[0];
+    await request(app).post(`/api/cart/${cartId}/items`).send({ productId: cheap.id, qty: 1 });
+    const order = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ cartId, shipping: { name: 'Ava Chen', line1: '14 Foundry Lane', city: 'Portland', postalCode: '97209', country: 'US' } });
+
+    const intent = await request(app)
+      .post('/api/payments/intent')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ orderId: order.body.order.id, promoCode: 'PODIUM25' });
+    expect(intent.status).toBe(400);
+    expect(intent.body.error.code).toBe('PROMO_MIN_SUBTOTAL');
+  });
+});
+
 describe('honeypot & shadow surface', () => {
   it('serves the honeypot with a marker header', async () => {
     const res = await request(app).get('/api/special-offers');

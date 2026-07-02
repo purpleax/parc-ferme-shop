@@ -161,14 +161,30 @@ The most visceral Bot Management story and very on-brand for F1 memorabilia.
 
 ---
 
-## Priority 5 — Promo codes (code brute-forcing)
+## Priority 5 — Promo codes (code brute-forcing)  ✅ SHIPPED
 
-- **Endpoint:** `POST /api/checkout/promo` `{ code }` → discount or invalid;
-  `X-Promo-Event: attempt|success|failure`. Codes like `PITSTOP10`, `BOXBOX`, `DRS15`.
-- **Simulator:** `PromoBrute` persona guessing high-cardinality codes.
-- **Fastly:** rate-limiting / ATO-style rule on `promo-failure` velocity.
+Classic code-guessing target; mirrors the gift-card feature (check endpoint + apply
+at checkout).
 
-**Effort:** S–M. **Risk:** low.
+- **Done — data:** `promo_codes` table (`code`, `kind` `percent|fixed`, `value`,
+  `min_subtotal_cents`, `active`) seeded with documented test codes
+  ([server/src/seed.ts](../server/src/seed.ts)): `PITSTOP10` (10% off) · `DRS15`
+  (15% off) · `BOXBOX` ($20 off) · `PODIUM25` (25% off orders over $200) · `GRIDGONE`
+  (expired — denied/409). Everything else is unknown (404).
+- **Done — endpoint:** `POST /api/checkout/promo` `{ code }` → discount terms (200),
+  404 (unknown), or 409 (expired); sets `X-Promo-Event: promo-success | promo-failure`
+  (attempt = any request). Documented in the OpenAPI spec.
+- **Done — apply at checkout:** `POST /api/payments/intent` accepts an optional
+  `promoCode` and subtracts the discount (computed against the order subtotal, capped)
+  from the amount charged — applied **before** any gift card. Min-subtotal codes are
+  rejected below their threshold (`PROMO_MIN_SUBTOTAL`). No ledger — the credit is
+  `order total − amount charged`, like the gift card.
+- **Done — UI:** an "apply promo code" field at checkout
+  ([client/src/pages/Checkout.tsx](../client/src/pages/Checkout.tsx)).
+- **Done — simulator:** `PromoBruteforce` persona (`npm run simulate -- --promo`)
+  rotating guessed codes → mostly `promo-failure`, the odd `-success`.
+- **Fastly:** rate-limiting / velocity rule on `promo-failure` from one source.
+  **Demo it:** [DEMO-PLAYBOOK.md → A14](DEMO-PLAYBOOK.md).
 
 ---
 
@@ -238,7 +254,8 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 2. ~~**Payment carding header** (P3)~~ ✅ shipped — one header + persona over existing flow; unlocks CC-VAL-*.
 3. ~~**Gift cards** (P2)~~ ✅ shipped (balance check / GC-VAL-* + mock redemption at checkout) — selling deferred.
 4. ~~**Limited drop** (P4)~~ ✅ shipped — the headline Bot Management showcase.
-5. Fill in P5–P9 per the specific demo you're running (P5 promo codes is the next unbuilt one).
-6. Authenticity polish as time allows — good for the CDN cache story.
+5. ~~**Promo codes** (P5)~~ ✅ shipped — code-guessing target + apply-at-checkout.
+6. Fill in P6–P9 per the specific demo you're running (P6 product reviews is the next unbuilt one).
+7. Authenticity polish as time allows — good for the CDN cache story.
 
 Each of P2–P9 is independent; nothing blocks anything else.

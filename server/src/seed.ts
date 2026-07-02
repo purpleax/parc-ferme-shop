@@ -109,7 +109,7 @@ export function seedDatabase(db: Db) {
       DELETE FROM cart_items; DELETE FROM carts;
       DELETE FROM products; DELETE FROM categories;
       DELETE FROM users; DELETE FROM newsletter_subscribers;
-      DELETE FROM gift_cards;
+      DELETE FROM gift_cards; DELETE FROM promo_codes;
     `);
     try {
       db.exec('DELETE FROM sqlite_sequence');
@@ -235,6 +235,23 @@ export function seedDatabase(db: Db) {
   ];
   for (const [code, balance, active] of giftCards) insertGiftCard.run(code, balance, active);
 
+  // Promo codes — documented test codes with distinct outcomes, in-character for
+  // an F1 store. Everything outside this set is unknown, so a brute-force run
+  // mostly 404s (the abuse signal); these are the known hits. kind='percent'
+  // stores points off, kind='fixed' stores cents off; min_subtotal_cents gates a
+  // code below a threshold (rejected at checkout).
+  const insertPromo = db.prepare(
+    'INSERT INTO promo_codes (code, kind, value, min_subtotal_cents, active) VALUES (?, ?, ?, ?, ?)'
+  );
+  const promoCodes: [string, 'percent' | 'fixed', number, number, number][] = [
+    ['PITSTOP10', 'percent', 10, 0, 1],     // 10% off, no minimum
+    ['DRS15', 'percent', 15, 0, 1],         // 15% off, no minimum
+    ['BOXBOX', 'fixed', 2000, 0, 1],        // $20 off, no minimum
+    ['PODIUM25', 'percent', 25, 20000, 1],  // 25% off orders over $200
+    ['GRIDGONE', 'percent', 20, 0, 0],      // expired/inactive — denied (409)
+  ];
+  for (const [code, kind, value, min, active] of promoCodes) insertPromo.run(code, kind, value, min, active);
+
   return {
     categories: categories.length,
     products: products.length,
@@ -242,5 +259,6 @@ export function seedDatabase(db: Db) {
     users: 2 + extraCustomers.length,
     orders: demoOrders.length,
     giftCards: giftCards.length,
+    promoCodes: promoCodes.length,
   };
 }

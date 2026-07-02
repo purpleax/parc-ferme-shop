@@ -53,7 +53,9 @@ do require a running server (`API_URL` env overrides the base URL).
   `4000…9995` insufficient funds. Test gift cards (last 4 = balance): `PF-GIFT-FULL-0250`
   ($250), `PF-GIFT-GOLD-0100` ($100), `PF-GIFT-MINI-0025` ($25), `PF-GIFT-ZERO-0000`
   (out of credit — checks at $0 but rejected at checkout with `GIFT_CARD_EMPTY`),
-  `PF-GIFT-VOID-0000` (denied/409); other `PF-GIFT-…` → 404.
+  `PF-GIFT-VOID-0000` (denied/409); other `PF-GIFT-…` → 404. Test promo codes:
+  `PITSTOP10` (10% off), `DRS15` (15% off), `BOXBOX` ($20 off), `PODIUM25` (25% off
+  orders over $200), `GRIDGONE` (expired/409); other codes → 404.
 - **Production secrets**: `JWT_SECRET` is **required** in production (`NODE_ENV=production`) —
   the app refuses to boot without a unique 32+ char value (repo defaults are blocklisted), and
   JWTs are pinned to `HS256`. The seeded admin password comes from `ADMIN_PASSWORD`, or is
@@ -102,11 +104,16 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   **`X-Giftcard-Event`** `giftcard-check-success|failure` header for Fastly NGWAF
   GC-VAL rules; a valid code is also applyable at checkout — `payments/intent` takes an
   optional `giftCardCode` and subtracts the balance from the charge, no decrement/ledger;
-  selling gift cards is a planned follow-up), `shadow` (honeypot +
+  selling gift cards is a planned follow-up), `checkout`
+  (`POST /api/checkout/promo` promo-code validation — code-brute-forcing target; sets an
+  **`X-Promo-Event`** `promo-success|promo-failure` header for Fastly velocity rules; a
+  valid code is applyable at checkout — `payments/intent` takes an optional `promoCode`
+  and subtracts its discount from the charge before any gift card, no ledger; the discount
+  helper `promoDiscountCents` + `PROMO_CODE_REGEX` live in `checkout.ts`), `shadow` (honeypot +
   undocumented surface — see below). `helpers.ts` has `mapProduct`,
   `imageUrl` (decides jpg vs svg), `PRODUCT_SELECT`, id/slug helpers.
 - **Outcome headers** — every abuse-prone use case sets one `X-<Domain>-Event` response
-  header (auth/payment/giftcard/order/cart/newsletter) so Fastly rules key off the origin's
+  header (auth/payment/giftcard/promo/order/cart/newsletter) so Fastly rules key off the origin's
   verdict. Convention: `<domain>-success` before the success response, `<domain>-failure`
   in a `catch` before rethrow; document in `openapi.ts` + `npm run spec` + add a row to
   `docs/OUTCOME-HEADERS.md` (the full reference).

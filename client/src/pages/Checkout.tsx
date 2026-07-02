@@ -43,12 +43,52 @@ export function Checkout() {
   });
   const [card, setCard] = useState<CardForm>({ number: '', expiry: '', cvc: '', name: '' });
 
+  // Promo code: validate a code, show its discount, and knock it off the amount
+  // charged. Applied before any gift card.
+  const [promoCode, setPromoCode] = useState('');
+  const [promo, setPromo] = useState<{ code: string; kind: 'percent' | 'fixed'; value: number; minSubtotalCents: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
+
   // Mock gift card: validate a code, show its balance, and knock it off the
   // amount charged (capped at the total). No decrement — the balance is fixed.
   const [giftCode, setGiftCode] = useState('');
   const [gift, setGift] = useState<{ code: string; balanceCents: number } | null>(null);
   const [giftError, setGiftError] = useState<string | null>(null);
   const [giftBusy, setGiftBusy] = useState(false);
+
+  const applyPromo = async () => {
+    const code = promoCode.trim();
+    if (!code) return;
+    setPromoError(null);
+    setPromoBusy(true);
+    try {
+      const res = await api<{ code: string; kind: 'percent' | 'fixed'; value: number; minSubtotalCents: number }>(
+        '/checkout/promo',
+        { method: 'POST', body: { code } }
+      );
+      // Enforce a min-subtotal code's threshold client-side (the endpoint doesn't
+      // see the cart); the server re-checks it at payment intent regardless.
+      const subtotal = order?.subtotalCents ?? cart?.subtotalCents ?? 0;
+      if (res.minSubtotalCents > subtotal) {
+        setPromo(null);
+        setPromoError(`This code needs a subtotal of at least ${formatPrice(res.minSubtotalCents)}.`);
+        return;
+      }
+      setPromo({ code: res.code, kind: res.kind, value: res.value, minSubtotalCents: res.minSubtotalCents });
+    } catch (err) {
+      setPromo(null);
+      setPromoError(err instanceof ApiError && err.status === 404 ? "That promo code wasn't recognised." : getErrorMessage(err));
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const removePromo = () => {
+    setPromo(null);
+    setPromoCode('');
+    setPromoError(null);
+  };
 
   const applyGift = async () => {
     const code = giftCode.trim();
@@ -100,10 +140,15 @@ export function Checkout() {
           const tax = Math.round(subtotal * 0.08);
           return { subtotal, shipping: ship, tax, total: subtotal + ship + tax, count: cart?.itemCount ?? 0 };
         })();
-    // Gift-card credit is capped at the total; the remainder is charged.
-    const giftCredit = gift ? Math.min(gift.balanceCents, base.total) : 0;
-    return { ...base, giftCredit, total: base.total - giftCredit };
-  }, [cart, order, gift]);
+    // Promo discount is computed against the subtotal and capped at the total.
+    const promoDiscount = promo
+      ? Math.min(promo.kind === 'percent' ? Math.round((base.subtotal * promo.value) / 100) : promo.value, base.total)
+      : 0;
+    const afterPromo = base.total - promoDiscount;
+    // Gift-card credit is capped at what's left; the remainder is charged.
+    const giftCredit = gift ? Math.min(gift.balanceCents, afterPromo) : 0;
+    return { ...base, promoDiscount, giftCredit, total: afterPromo - giftCredit };
+  }, [cart, order, gift, promo]);
 
   if (!order && (!cart || cart.items.length === 0)) {
     return (
@@ -183,7 +228,7 @@ export function Checkout() {
     try {
       const intent = await api<{ payment: { id: string } }>('/payments/intent', {
         method: 'POST',
-        body: { orderId: order.id, giftCardCode: gift?.code },
+        body: { orderId: order.id, promoCode: promo?.code, giftCardCode: gift?.code },
       });
       await api(`/payments/${intent.payment.id}/confirm`, {
         method: 'POST',
@@ -331,6 +376,49 @@ export function Checkout() {
               </div>
 
               <div className="rounded-xl border border-line/60 p-4">
+                <p className="mb-2 text-sm font-medium">Promo code <span className="font-normal text-muted">(optional)</span></p>
+                {promo ? (
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-emerald-400">
+                      ✓ <span className="font-mono">{promo.code}</span> applied —{' '}
+                      {promo.kind === 'percent' ? `${promo.value}% off` : `${formatPrice(promo.value)} off`}
+                    </span>
+                    <button type="button" onClick={removePromo} className="text-xs text-muted transition hover:text-terracotta">
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      value={promoCode}
+                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                      placeholder="PITSTOP10"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-label="Promo code"
+                      className="min-w-0 flex-1 rounded-lg border border-line bg-graphite/70 px-3 py-2 text-sm outline-none transition placeholder:text-muted/70 focus:border-accent"
+                    />
+                    <button
+                      type="button"
+                      onClick={applyPromo}
+                      disabled={promoBusy || !promoCode.trim()}
+                      className="flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium transition hover:border-accent hover:text-accent disabled:opacity-60"
+                    >
+                      {promoBusy && <Spinner className="h-4 w-4" />}
+                      Apply
+                    </button>
+                  </div>
+                )}
+                {promoError && <p className="mt-2 text-xs text-terracotta">{promoError}</p>}
+                {!promo && (
+                  <p className="mt-2 text-xs text-muted">
+                    Try <span className="font-mono">PITSTOP10</span> (10% off) or{' '}
+                    <span className="font-mono">BOXBOX</span> ($20 off).
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-line/60 p-4">
                 <p className="mb-2 text-sm font-medium">Gift card <span className="font-normal text-muted">(optional)</span></p>
                 {gift ? (
                   <div className="flex items-center justify-between gap-3 text-sm">
@@ -404,6 +492,11 @@ export function Checkout() {
               <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{formatPrice(totals.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Shipping</dt><dd>{totals.shipping === 0 ? 'Free' : formatPrice(totals.shipping)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">Tax</dt><dd>{formatPrice(totals.tax)}</dd></div>
+              {totals.promoDiscount > 0 && (
+                <div className="flex justify-between text-emerald-400">
+                  <dt>Promo{promo ? ` (${promo.code})` : ''}</dt><dd>−{formatPrice(totals.promoDiscount)}</dd>
+                </div>
+              )}
               {totals.giftCredit > 0 && (
                 <div className="flex justify-between text-emerald-400">
                   <dt>Gift card</dt><dd>−{formatPrice(totals.giftCredit)}</dd>

@@ -23,6 +23,7 @@ all), matching how the templated LOGIN/CC-VAL/GC-VAL signals work.
 | **Payment — start** | `POST /api/payments/intent` | `X-Payment-Event` | `payment-attempt` | 201·4xx |
 | **Payment — confirm** | `POST /api/payments/{id}/confirm` | `X-Payment-Event` | `payment-success` · `payment-failure` | 200 / 402·400 |
 | **Gift-card check** | `POST /api/gift-cards/check` | `X-Giftcard-Event` | `giftcard-check-success` · `giftcard-check-failure` | 200 / 404 |
+| **Promo-code check** | `POST /api/checkout/promo` | `X-Promo-Event` | `promo-success` · `promo-failure` | 200 / 404·409 |
 | **Checkout / order** | `POST /api/orders` | `X-Order-Event` | `order-created` · `order-failed` | 201 / 400·404 |
 | **Add-to-cart** | `POST /api/cart/{cartId}/items` | `X-Cart-Event` | `add-success` · `add-failure` | 201 / 400·404 |
 | **Newsletter signup** | `POST /api/newsletter` | `X-Newsletter-Event` | `subscribe-success` · `subscribe-failure` | 201 / 400·409 |
@@ -39,6 +40,7 @@ full abuse signal, not just one error class.
 | `X-Auth-Event` | NGWAF **ATO** templated (`LOGINATTEMPT/SUCCESS/FAILURE`, registration, reset) | Credential stuffing, account takeover, reset abuse |
 | `X-Payment-Event` | NGWAF **CC-VAL** templated (`CC-VAL-ATTEMPT/FAILURE/SUCCESS`) | Card testing / carding |
 | `X-Giftcard-Event` | NGWAF **GC-VAL** templated (`GC-VAL-ATTEMPT/FAILURE/SUCCESS`) | Gift-card balance enumeration / carding |
+| `X-Promo-Event` | Custom signal / rate rule | Promo-code brute-forcing / guessing |
 | `X-Order-Event` | Custom signal / rate rule | Checkout fraud, scalping |
 | `X-Cart-Event` | Custom signal / rate rule | Inventory hoarding, scalping |
 | `X-Newsletter-Event` | Custom signal / rate rule | Signup / form spam |
@@ -55,9 +57,9 @@ found" alarm) value.
 ## Generating the traffic
 
 The simulator drives each signal on demand (see [DEMO-PLAYBOOK.md](DEMO-PLAYBOOK.md) and the
-`npm run simulate` flags): `--carding` (payment), `--giftcarding` (gift card), and the
-default shopper/auth flows for auth/order/cart/newsletter. Every value above can be produced
-without a browser.
+`npm run simulate` flags): `--carding` (payment), `--giftcarding` (gift card), `--promo`
+(promo code), and the default shopper/auth flows for auth/order/cart/newsletter. Every value
+above can be produced without a browser.
 
 ## Adding a new use case
 

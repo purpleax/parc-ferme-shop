@@ -5,6 +5,7 @@ import { db } from '../db.js';
 import { ApiError, badRequest, forbidden, notFound, paymentDeclined } from '../errors.js';
 import { asyncHandler, parse, requireAuth } from '../middleware.js';
 import { imageUrl, orderId } from './helpers.js';
+import { PROMO_CODE_REGEX, promoDiscountCents, type PromoRow } from './checkout.js';
 import type { AuthUser } from '../types.js';
 import type { Response } from 'express';
 
@@ -197,6 +198,9 @@ ordersRouter.get('/:id', (req, res) => {
 
 const intentSchema = z.object({
   orderId: z.string().min(4).max(20),
+  // Promo code (optional): a valid, active code takes its discount off the
+  // amount charged. Applied before any gift card, so the card pays the balance.
+  promoCode: z.string().trim().toUpperCase().regex(PROMO_CODE_REGEX).optional(),
   // Mock gift card (optional): a valid code knocks its made-up balance off the
   // amount charged. No balance decrement, no ledger — reusable on purpose.
   giftCardCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).optional(),
@@ -253,10 +257,30 @@ paymentsRouter.post('/intent', (req, res) => {
     throw badRequest(`Order is ${order.status} and cannot be paid again`);
   }
 
-  // Mock gift card: subtract its made-up balance from the amount charged
-  // (capped at the order total). The card itself is not decremented — the
-  // credit is simply (order total − amount charged), derivable everywhere.
+  // Discounts stack onto amountDue in order: promo first (a discount on the
+  // goods), then any gift card (which pays the remaining balance). Neither is
+  // decremented — the total credit is simply (order total − amount charged),
+  // derivable everywhere.
   let amountDue = order.total_cents;
+
+  // Promo code: take its discount (computed against the order subtotal) off the
+  // amount charged. Below a min-subtotal code's threshold it's rejected.
+  if (body.promoCode) {
+    const promo = db
+      .prepare('SELECT code, kind, value, min_subtotal_cents, active FROM promo_codes WHERE code = ?')
+      .get(body.promoCode) as PromoRow | undefined;
+    if (!promo || !promo.active) throw badRequest('Invalid promo code');
+    if (order.subtotal_cents < promo.min_subtotal_cents) {
+      throw new ApiError(
+        400,
+        'PROMO_MIN_SUBTOTAL',
+        `This code requires a subtotal of at least $${(promo.min_subtotal_cents / 100).toFixed(2)}`
+      );
+    }
+    amountDue = Math.max(0, amountDue - promoDiscountCents(promo, order.subtotal_cents));
+  }
+
+  // Mock gift card: subtract its made-up balance from the (post-promo) amount.
   if (body.giftCardCode) {
     const card = db
       .prepare('SELECT balance_cents, active FROM gift_cards WHERE code = ?')
@@ -267,7 +291,7 @@ paymentsRouter.post('/intent', (req, res) => {
     if (card.balance_cents <= 0) {
       throw new ApiError(400, 'GIFT_CARD_EMPTY', 'This gift card has no balance remaining');
     }
-    amountDue = Math.max(0, order.total_cents - card.balance_cents);
+    amountDue = Math.max(0, amountDue - card.balance_cents);
   }
 
   const id = `pay_${crypto.randomBytes(8).toString('hex')}`;

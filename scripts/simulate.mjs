@@ -27,6 +27,7 @@
  *   --no-scraper     skip the scraper/bot persona (honeypot + shadow surface)
  *   --carding        add a card-testing persona (payment carding / CC-VAL demo)
  *   --giftcarding    add a gift-card brute-force persona (GC-VAL demo)
+ *   --promo          add a promo-code brute-force persona (promo-abuse demo)
  *   --drop           add a drop-sniping bot persona (bot-management demo)
  *   --verbose        log every request line
  *   --quiet          suppress the periodic status line
@@ -57,6 +58,7 @@ const WITH_ADMIN = !has('no-admin');
 const WITH_SCRAPER = !has('no-scraper');
 const WITH_CARDING = has('carding');
 const WITH_GIFTCARDING = has('giftcarding');
+const WITH_PROMO = has('promo');
 const WITH_DROP = has('drop');
 const VERBOSE = has('verbose');
 const QUIET = has('quiet');
@@ -89,6 +91,10 @@ const SEEDED_GIFTCARDS = [
 ];
 const GC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const gcBlock = () => Array.from({ length: 4 }, () => pick(GC_ALPHABET.split(''))).join('');
+// A few seeded promo codes so a brute-force run produces the occasional success;
+// the rest of the guessed code space is unknown (→ 404).
+const SEEDED_PROMOS = ['PITSTOP10', 'DRS15', 'BOXBOX'];
+const PROMO_GUESSES = ['PITSTOP', 'BOXBOX10', 'DRS20', 'PODIUM', 'GRIDGO', 'RACE20', 'POLE10', 'LAP50', 'SPA15', 'MONZA25', 'PADDOCK', 'FASTLAP'];
 
 // ----------------------------- ansi/util -----------------------------
 
@@ -154,6 +160,7 @@ const CANONICAL = [
   'POST /api/payments/:paymentId/confirm',
   'POST /api/newsletter',
   'POST /api/gift-cards/check',
+  'POST /api/checkout/promo',
   'GET /api/drops',
   'GET /api/admin/stats',
   'GET /api/admin/products',
@@ -359,11 +366,21 @@ class Shopper {
       }
     }
 
+    // ~25% of shoppers validate a promo code and apply it at checkout (a real
+    // store feature — and the endpoint the promo persona floods).
+    let promoCode;
+    if (chance(0.25)) {
+      const code = chance(0.7) ? pick(SEEDED_PROMOS) : pick(PROMO_GUESSES);
+      const res = await call(this, 'POST', '/api/checkout/promo', 'POST /api/checkout/promo', { body: { code } });
+      if (res.status === 200) promoCode = res.json?.code;
+      await think();
+    }
+
     // ~80% of carts that reach payment complete successfully
     if (chance(0.8)) {
       const intent = await call(this, 'POST', '/api/payments/intent', 'POST /api/payments/intent', {
         token: this.token,
-        body: { orderId },
+        body: { orderId, promoCode },
       });
       if (intent.status === 201) {
         await think();
@@ -668,6 +685,36 @@ class GiftcardBruteforce {
   }
 }
 
+// ----------------------------- promo-code brute-force persona -----------------------------
+// Hammers the public promo-validation endpoint with guessed codes — almost all
+// unknown (404 / promo-failure), the odd real one hitting a seeded code (200 /
+// promo-success). That failure stream with a rare success is the pattern a Fastly
+// velocity / rate-limit rule watches for. No auth needed.
+
+function promoGuess() {
+  if (chance(0.1)) return pick(SEEDED_PROMOS); // occasional real hit
+  // Plausible-looking guesses plus random alphanumerics → almost all unknown.
+  if (chance(0.5)) return pick(PROMO_GUESSES);
+  return Array.from({ length: randInt(5, 8) }, () => pick(GC_ALPHABET.split(''))).join('');
+}
+
+class PromoBruteforce {
+  constructor(id) {
+    this.name = `promobrute-${id}`;
+    this.token = null;
+  }
+
+  async session() {
+    const guesses = randInt(8, 20);
+    for (let i = 0; i < guesses; i++) {
+      await call(this, 'POST', '/api/checkout/promo', 'POST /api/checkout/promo', {
+        body: { code: promoGuess() },
+      });
+      await sleep(randInt(30, 180)); // fast, bot-like
+    }
+  }
+}
+
 // ----------------------------- drop-sniping bot persona -----------------------------
 // Camps the live limited drop and floods add-to-cart to grab units before real
 // buyers — the traffic Fastly Bot Management challenges are meant to stop. This
@@ -815,7 +862,7 @@ const health = await preflight();
 console.log(c.bold(`\nParc Fermé traffic simulator → ${BASE}`));
 console.log(
   c.dim(
-    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
+    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
       (LOOPS !== null ? `${LOOPS} session(s) each` : `${DURATION_MS / 1000}s`) +
       ` · think ${DELAY_MIN}-${DELAY_MAX}ms`
   )
@@ -829,6 +876,7 @@ if (WITH_ADMIN) actors.push(new Admin());
 if (WITH_SCRAPER) actors.push(new Scraper(1));
 if (WITH_CARDING) actors.push(new CardFlood(1));
 if (WITH_GIFTCARDING) actors.push(new GiftcardBruteforce(1));
+if (WITH_PROMO) actors.push(new PromoBruteforce(1));
 if (WITH_DROP) actors.push(new DropBot(1));
 
 await Promise.all(actors.map((a) => runActor(a)));

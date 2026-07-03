@@ -210,3 +210,15 @@ Management" badge. Key facts that bite if missed:
   the file to `server/public/products/<slug>.<ext>`; verify it's a valid image; commit + push.
   It goes live on the next redeploy (`docker compose down -v && up --build`). For a brand-new
   product, also add it to the `products` array in `seed.ts`.
+- **Adding / changing a driver headshot (the agreed workflow):** same drop-in pattern as
+  product photos, keyed by driver instead of SKU. The user drops images in a folder named
+  **`firstname-lastname.<ext>`** (e.g. `lando-norris.png`; `.jpg/.jpeg/.png/.webp`) and gives
+  the folder path. Match each file to the champion `slug` in `client/src/data/champions.ts`
+  (usually identical; watch the multi-part names — `juan-manuel-fangio`, `giuseppe-farina`
+  not `nino-farina`) → copy to `server/public/champions/<slug>.<ext>`; verify it's a valid
+  image; **delete the replaced Wikimedia `.jpg`** (jpg outranks the other formats in the
+  resolver) and remove that slug's entry from `server/public/champions/sources.json`;
+  commit + push. The client always requests `<slug>.jpg` — a resolver route in
+  `routes/images.ts` serves whichever extension exists, so no client change is needed.
+  `fetch-champions` skips any driver with a photo in any format, so re-runs never clobber
+  supplied images. No reseed needed — a plain rebuild redeploy suffices.

@@ -54,6 +54,23 @@ To add or replace a photo:
 3. Put the file at `server/public/products/<slug>.<ext>`, commit it, and redeploy.
    For a brand-new product, add it to the `products` array in `seed.ts` too.
 
+### Providing your own driver headshots
+
+The World Champion headshots on the Champions page work the same way. The client
+requests `/api/images/champions/<slug>.jpg`, and the server serves
+`server/public/champions/<slug>.<ext>` for the first of `.jpg`, `.jpeg`, `.png`, or
+`.webp` that exists (falling back to a generated SVG avatar).
+
+1. Save the image named **`firstname-lastname.<ext>`** — e.g. `lando-norris.png`.
+   The canonical slug per champion is the `slug` field in
+   [`client/src/data/champions.ts`](client/src/data/champions.ts) (mind the multi-part
+   names: `juan-manuel-fangio`, `giuseppe-farina`).
+2. Put the file at `server/public/champions/<slug>.<ext>`. If it replaces a
+   Wikimedia photo, delete the old `.jpg` (jpg wins the extension race) and remove
+   that driver's entry from `server/public/champions/sources.json`.
+3. Commit and redeploy. `npm run fetch-champions` skips any driver who already has
+   a photo in any format, so it will never overwrite a supplied image.
+
 Then open:
 
 | URL | What |

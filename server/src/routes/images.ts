@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express, { Router } from 'express';
 import { config } from '../config.js';
 
@@ -13,8 +15,8 @@ router.use(
   })
 );
 
-// World Champion headshots (server/public/champions/*.jpg, fetched from
-// Wikimedia Commons by scripts/fetch-champions.mjs), CDN-cacheable.
+// World Champion headshots (server/public/champions/, fetched from Wikimedia
+// Commons by scripts/fetch-champions.mjs or hand-supplied), CDN-cacheable.
 router.use(
   '/champions',
   express.static(config.championsDir, {
@@ -23,6 +25,25 @@ router.use(
     setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=86400, immutable'),
   })
 );
+
+// The client always requests <slug>.jpg, but a hand-supplied headshot may be
+// any common web format. When the exact .jpg is missing (express.static above
+// fell through), serve whichever extension exists on disk — same precedence
+// as product photos. No match falls through to the API 404, which the client
+// turns into the generated SVG avatar.
+const CHAMPION_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+router.get('/champions/:slug.jpg', (req, res, next) => {
+  const slug = String(req.params.slug).slice(0, 120);
+  if (!/^[a-z0-9-]+$/.test(slug)) return next();
+  for (const ext of CHAMPION_EXTENSIONS) {
+    const file = path.join(config.championsDir, `${slug}.${ext}`);
+    if (fs.existsSync(file)) {
+      res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+      return res.sendFile(file);
+    }
+  }
+  next();
+});
 
 // Curated premium gradient palettes [from, to, accent]
 const PALETTES: [string, string, string][] = [

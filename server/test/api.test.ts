@@ -4,6 +4,9 @@ import type { Express } from 'express';
 
 process.env.DATABASE_PATH = ':memory:';
 process.env.RESET_TEST_DOMAIN = 'resettest.dev';
+// Fixture headshots (a .jpg driver and a .png-only driver) so the champions
+// image tests don't depend on the real photo set in server/public/champions.
+process.env.CHAMPIONS_DIR = new URL('./fixtures/champions', import.meta.url).pathname;
 
 let app: Express;
 let customerToken: string;
@@ -96,7 +99,7 @@ describe('catalog', () => {
   });
 
   it('serves cacheable champion headshots with an SVG avatar fallback', async () => {
-    const photo = await request(app).get('/api/images/champions/ayrton-senna.jpg');
+    const photo = await request(app).get('/api/images/champions/jpg-driver.jpg');
     expect(photo.status).toBe(200);
     expect(photo.headers['content-type']).toContain('image/jpeg');
     expect(photo.headers['cache-control']).toContain('max-age=86400');
@@ -105,6 +108,17 @@ describe('catalog', () => {
     expect(fallback.status).toBe(200);
     expect(fallback.headers['content-type']).toContain('image/svg+xml');
     expect(fallback.headers['cache-control']).toContain('max-age=86400');
+  });
+
+  it('resolves a champion headshot supplied in another format via the .jpg URL', async () => {
+    // png-driver only exists as .png on disk; the client still requests .jpg.
+    const res = await request(app).get('/api/images/champions/png-driver.jpg');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('image/png');
+    expect(res.headers['cache-control']).toContain('max-age=86400');
+
+    const missing = await request(app).get('/api/images/champions/nobody-here.jpg');
+    expect(missing.status).toBe(404);
   });
 
   it('lists categories', async () => {

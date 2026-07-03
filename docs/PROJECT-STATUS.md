@@ -43,9 +43,11 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
   `--search` flood persona.
 - **P8 — Order tracking** — `GET /api/track/:orderId` public lookup (`X-Track-Event`);
   status + destination city only, no PII; `/track` page; `--enumerate` persona.
+- **P9 — Contact form** — `POST /api/contact` free-text WAF injection sink (`X-Contact-Event`);
+  stored parameterised, never rendered as HTML; `/contact` page; `--contact` persona.
 
-**Next up: P9 — contact form** (free-text injection sink), the last roadmap item. Then
-authenticity polish. *Selling gift cards (P2 follow-up) still deferred.*
+**🏁 The P1–P9 security-demo roadmap is complete.** Optional follow-ups only: the deferred
+gift-card *selling* flow (see P2) and authenticity polish (blog, race-calendar banner, etc.).
 
 ## Stack & architecture
 

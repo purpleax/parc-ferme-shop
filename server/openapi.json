@@ -41,6 +41,9 @@
     },
     {
       "name": "Reviews"
+    },
+    {
+      "name": "Support"
     }
   ],
   "components": {
@@ -2027,6 +2030,75 @@
           },
           "409": {
             "description": "Already subscribed (X-Newsletter-Event: subscribe-failure)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contact": {
+      "post": {
+        "tags": [
+          "Support"
+        ],
+        "summary": "Send a contact message (WAF injection-sink demo target)",
+        "description": "Free-text name/subject/message — a realistic WAF XSS/SQLi injection sink and form-spam target. Sets X-Contact-Event (contact-success|contact-failure). Stored via a parameterised insert and never rendered as HTML, so the app is not actually vulnerable — the WAF catches the probe at the edge.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email",
+                  "message"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Ava Chen"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "ava@demo.dev"
+                  },
+                  "subject": {
+                    "type": "string",
+                    "example": "Shipping question"
+                  },
+                  "message": {
+                    "type": "string",
+                    "example": "Do you ship internationally?"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Message received (X-Contact-Event: contact-success)",
+            "headers": {
+              "X-Contact-Event": {
+                "description": "Contact-form outcome signal for Fastly WAF-injection / form-spam rules",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "contact-success",
+                    "contact-failure"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (X-Contact-Event: contact-failure)",
             "content": {
               "application/json": {
                 "schema": {

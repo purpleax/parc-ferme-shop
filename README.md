@@ -258,6 +258,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `POST /api/payments/intent` | JWT | Create mock payment intent |
 | `POST /api/payments/{id}/confirm` | JWT | Confirm with mock card (402 on decline) |
 | `POST /api/newsletter` | — | Subscribe (bot demo target — rate limited at the edge) |
+| `POST /api/contact` | — | Contact form (free-text WAF injection-sink demo target) |
 | `POST /api/gift-cards/check` | — | Check a gift-card balance (carding demo target) |
 | `POST /api/checkout/promo` | — | Validate a promo code (code-brute-forcing demo target) |
 | `GET /api/admin/stats` | admin | Dashboard metrics |
@@ -273,8 +274,9 @@ Every abuse-prone use case sets a matching outcome header on the same
 `X-<Domain>-Event` convention, so a Fastly rule can key off the origin's verdict:
 `X-Payment-Event` (card testing / CC-VAL), `X-Giftcard-Event` (gift-card / GC-VAL),
 `X-Promo-Event` (promo-code guessing), `X-Review-Event` (review injection / spam),
-`X-Track-Event` (order-ID enumeration), `X-Order-Event` (checkout), `X-Cart-Event`
-(add-to-cart), and `X-Newsletter-Event` (signup spam). **See
+`X-Track-Event` (order-ID enumeration), `X-Contact-Event` (contact-form injection / spam),
+`X-Order-Event` (checkout), `X-Cart-Event` (add-to-cart), and `X-Newsletter-Event`
+(signup spam). **See
 [docs/OUTCOME-HEADERS.md](docs/OUTCOME-HEADERS.md)** for the full
 table of headers → values → the Fastly rule each feeds.
 
@@ -383,6 +385,7 @@ form (no semicolon) so it's exported to the process.
 | `--reviews` | off | Add a review-spam / injection persona (WAF XSS/SQLi demo) |
 | `--search` | off | Add a search-suggest flood persona (rate-limit / velocity demo) |
 | `--enumerate` | off | Add an order-ID enumeration persona (tracking IDOR / 404-velocity demo) |
+| `--contact` | off | Add a contact-form injection/spam persona (WAF injection demo) |
 | `--drop` | off | Add a drop-sniping bot persona (bot-management demo) |
 | `--verbose` | off | Log every request line |
 | `--quiet` | off | Suppress the periodic status line |
@@ -409,6 +412,10 @@ The `--enumerate` persona walks `GET /api/track/{orderId}` with guessed `PF-XXXX
 numbers — almost all unknown (404 / `track-miss`), the odd seeded hit (200 / `track-found`).
 The endpoint exposes only status + destination city (no PII), so the 404-burst *pattern* is
 the signal an edge rate-limit / block rule watches for.
+
+The `--contact` persona floods `POST /api/contact` with XSS/SQLi payloads and spam in the
+free-text fields. The origin stores them parameterised and never renders them as HTML (not
+vulnerable); Fastly's WAF flags the injection strings and the volume is the form-spam signal.
 
 The `--carding` persona authenticates, stands up one pending order, then floods
 `POST /api/payments/{id}/confirm` with rotating card numbers — mostly declines and

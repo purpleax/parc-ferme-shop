@@ -110,6 +110,7 @@ export function seedDatabase(db: Db) {
       DELETE FROM products; DELETE FROM categories;
       DELETE FROM users; DELETE FROM newsletter_subscribers;
       DELETE FROM gift_cards; DELETE FROM promo_codes; DELETE FROM reviews;
+      DELETE FROM contact_messages;
     `);
     try {
       db.exec('DELETE FROM sqlite_sequence');

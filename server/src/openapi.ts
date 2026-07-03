@@ -90,6 +90,12 @@ const trackEventHeader = {
     schema: { type: 'string', enum: ['track-found', 'track-miss'] },
   },
 };
+const contactEventHeader = {
+  'X-Contact-Event': {
+    description: 'Contact-form outcome signal for Fastly WAF-injection / form-spam rules',
+    schema: { type: 'string', enum: ['contact-success', 'contact-failure'] },
+  },
+};
 
 const productSchema = {
   type: 'object',
@@ -150,6 +156,7 @@ export const openapiSpec = {
     { name: 'Marketing' },
     { name: 'Promotions' },
     { name: 'Reviews' },
+    { name: 'Support' },
   ],
   components: {
     securitySchemes: {
@@ -660,6 +667,31 @@ export const openapiSpec = {
         summary: 'Subscribe to the newsletter (bot demo target — rate limiting enforced at the edge)',
         requestBody: { required: true, ...json({ type: 'object', required: ['email'], properties: { email: { type: 'string' } } }) },
         responses: { '201': { description: 'Subscribed (X-Newsletter-Event: subscribe-success)', headers: newsletterEventHeader }, '400': errorResponse('Invalid email (X-Newsletter-Event: subscribe-failure)'), '409': errorResponse('Already subscribed (X-Newsletter-Event: subscribe-failure)') },
+      },
+    },
+    '/api/contact': {
+      post: {
+        tags: ['Support'],
+        summary: 'Send a contact message (WAF injection-sink demo target)',
+        description:
+          'Free-text name/subject/message — a realistic WAF XSS/SQLi injection sink and form-spam target. Sets X-Contact-Event (contact-success|contact-failure). Stored via a parameterised insert and never rendered as HTML, so the app is not actually vulnerable — the WAF catches the probe at the edge.',
+        requestBody: {
+          required: true,
+          ...json({
+            type: 'object',
+            required: ['name', 'email', 'message'],
+            properties: {
+              name: { type: 'string', example: 'Ava Chen' },
+              email: { type: 'string', example: 'ava@demo.dev' },
+              subject: { type: 'string', example: 'Shipping question' },
+              message: { type: 'string', example: 'Do you ship internationally?' },
+            },
+          }),
+        },
+        responses: {
+          '201': { description: 'Message received (X-Contact-Event: contact-success)', headers: contactEventHeader },
+          '400': errorResponse('Validation error (X-Contact-Event: contact-failure)'),
+        },
       },
     },
     '/api/admin/stats': {

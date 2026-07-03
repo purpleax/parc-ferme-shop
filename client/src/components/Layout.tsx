@@ -327,6 +327,7 @@ function Footer() {
             <li><Link className="transition hover:text-accent" to="/information">F1 history</Link></li>
             <li><Link className="transition hover:text-accent" to="/gift-cards">Gift card balance</Link></li>
             <li><Link className="transition hover:text-accent" to="/track">Track your order</Link></li>
+            <li><Link className="transition hover:text-accent" to="/contact">Contact us</Link></li>
             <li><Link className="transition hover:text-accent" to="/about">About</Link></li>
             <li><Link className="transition hover:text-accent" to="/account/orders">My orders</Link></li>
             <li><a className="transition hover:text-accent" href="/api/docs" target="_blank" rel="noreferrer">API docs</a></li>

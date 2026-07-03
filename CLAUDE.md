@@ -109,7 +109,9 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   response sets **`X-Payment-Event`** — `payment-attempt` on intent,
   `payment-success|failure` on confirm — for Fastly NGWAF card-testing CC-VAL rules),
   `admin` (stats, product CRUD with soft-delete, order management, customers), `misc`
-  (health, newsletter — sets **`X-Newsletter-Event`** `subscribe-success|failure`),
+  (health, newsletter — sets **`X-Newsletter-Event`** `subscribe-success|failure`; contact
+  form `POST /api/contact` — free-text WAF injection sink, stored parameterised + never
+  rendered as HTML, sets **`X-Contact-Event`** `contact-success|failure`),
   `giftcards`
   (`POST /api/gift-cards/check` balance lookup — carding target; sets an
   **`X-Giftcard-Event`** `giftcard-check-success|failure` header for Fastly NGWAF
@@ -124,7 +126,7 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   undocumented surface — see below). `helpers.ts` has `mapProduct`,
   `imageUrl` (decides jpg vs svg), `PRODUCT_SELECT`, id/slug helpers.
 - **Outcome headers** — every abuse-prone use case sets one `X-<Domain>-Event` response
-  header (auth/payment/giftcard/promo/review/track/order/cart/newsletter) so Fastly rules key off the origin's
+  header (auth/payment/giftcard/promo/review/track/contact/order/cart/newsletter) so Fastly rules key off the origin's
   verdict. Convention: `<domain>-success` before the success response, `<domain>-failure`
   in a `catch` before rethrow; document in `openapi.ts` + `npm run spec` + add a row to
   `docs/OUTCOME-HEADERS.md` (the full reference).

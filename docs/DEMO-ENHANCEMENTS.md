@@ -251,13 +251,19 @@ nothing sensitive to leak.
 
 ---
 
-## Priority 9 — Contact form (injection payload sink)
+## Priority 9 — Contact form (injection payload sink)  ✅ SHIPPED
 
-- **Endpoint:** `POST /api/contact` with free-text fields.
-- **Simulator:** the `attacker` persona aims SQLi/XSS payloads here as well as at search.
-- **Fastly:** WAF injection signals on a realistic form.
+Another realistic free-text WAF injection sink + form-spam target.
 
-**Effort:** S. **Risk:** low.
+- **Done — endpoint:** `POST /api/contact` `{ name, email, subject?, message }` — stored in a
+  `contact_messages` table via a parameterised insert, never rendered as HTML. Sets
+  `X-Contact-Event: contact-success | contact-failure`. Documented in the OpenAPI spec.
+- **Done — UI:** a `/contact` page (footer-linked) with a name/email/subject/message form
+  and a success state ([client/src/pages/Contact.tsx](../client/src/pages/Contact.tsx)).
+- **Done — simulator:** `ContactSpam` persona (`npm run simulate -- --contact`) posting a mix
+  of XSS/SQLi payloads and spam to the free-text fields; shoppers also send genuine messages.
+- **Fastly:** WAF XSS/SQLi signals on the request body + form-spam velocity.
+  **Demo it:** [DEMO-PLAYBOOK.md → A18](DEMO-PLAYBOOK.md).
 
 ---
 
@@ -283,7 +289,9 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 6. ~~**Product reviews** (P6)~~ ✅ shipped — UGC injection surface + content-spam target.
 7. ~~**Search autocomplete** (P7)~~ ✅ shipped — highest-volume endpoint + velocity/rate-limit target.
 8. ~~**Order tracking** (P8)~~ ✅ shipped — low-stakes enumeration/IDOR target (no PII).
-9. Fill in P9 per the specific demo you're running (P9 contact form is the last unbuilt one).
+9. ~~**Contact form** (P9)~~ ✅ shipped — free-text WAF injection sink + form spam.
 10. Authenticity polish as time allows — good for the CDN cache story.
 
-Each of P2–P9 is independent; nothing blocks anything else.
+**🏁 The P1–P9 security-demo roadmap is complete.** Remaining optional work: the deferred
+gift-card *selling* flow (see P2) and the authenticity polish below. Each of P2–P9 was
+independent; nothing blocked anything else.

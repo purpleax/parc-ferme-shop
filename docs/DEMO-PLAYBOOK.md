@@ -59,7 +59,7 @@ per demo.
 | A15 | Review spam / injection | ✅ | WAF (XSS/SQLi) + velocity | `X-Review-Event` header + `--reviews` persona post injection/spam to review free-text |
 | A16 | Search-suggest flood | ✅ | Rate limiting / velocity | `GET /api/search/suggest` typeahead + `--search` persona floods the highest-volume endpoint |
 | A17 | Order-ID enumeration | ✅ | Rate limiting / 404 velocity | `X-Track-Event` header + `--enumerate` persona walks guessed `PF-XXXXXX` IDs (no PII) |
-| B8 | Contact-form injection | ⛔ planned | WAF | Roadmap P9 |
+| A18 | Contact-form injection | ✅ | WAF (XSS/SQLi) + spam velocity | `X-Contact-Event` header + `--contact` persona post injection/spam to the contact form |
 
 ---
 
@@ -244,7 +244,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **Setup:** behind Fastly NGWAF with WAF signals on.
 - **Run:**
   ```bash
-  # Injection probes at the search input (add a contact form later, roadmap B8)
+  # Injection probes at the search input (also: reviews A15 + contact form A18)
   curl -s "http://localhost:4000/api/products?search=%27%20OR%201=1--"
   curl -s "http://localhost:4000/api/products?search=<script>alert(1)</script>"
   # Authorization boundary: customer token on an admin route → 403
@@ -257,7 +257,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   errors leaked (queries are parameterised) — so the WAF is your outer layer catching the
   probe before it ever reaches origin logic. And the authz boundary is real: a customer
   token gets a 403 on admin routes, a forged token a 401."* (Product reviews — [A15](#a15--review-spam--injection-ugc--waf-xsssqli) —
-  add a UGC injection sink; a contact form, roadmap P9, would add another.)
+  add a UGC injection sink; the contact form — [A18](#a18--contact-form-injection-ugc--waf-xsssqli) — adds another.)
 
 ## A10 · Logging, request tracing & SIEM feed
 
@@ -472,28 +472,51 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **No PII by design:** the response is status + city + placed date only. The demo is about
   the *pattern*, not a data leak.
 
+## A18 · Contact-form injection (UGC → WAF XSS/SQLi)
+
+- **Demonstrates:** a second free-text injection sink — the contact form — plus form spam.
+  Every store has a contact form; it's a natural place for a WAF to catch XSS/SQLi probes.
+- **Setup:** behind Fastly with WAF (XSS/SQLi) on the `POST /api/contact` request body, plus
+  an optional velocity rule on `X-Contact-Event` per source (form spam).
+- **Run:**
+  ```bash
+  npm run simulate -- --contact --duration 120
+  # or by hand:
+  curl -si -X POST localhost:4000/api/contact -H 'content-type: application/json' \
+    -d '{"name":"x","email":"a@b.dev","message":"<script>alert(1)</script> or 1=1--"}' | grep -i x-contact-event
+  ```
+  The authentic surface is the **`/contact`** page (footer-linked). The `--contact` persona
+  floods it with the `INJECTION_PAYLOADS` list in the name/subject/message fields.
+- **Show in Fastly:** the WAF flagging injection strings in the body and the `contact-*`
+  posting rate. Ask Claude: *"run `ngwaf_get_top_signals`"* / *"run `ngwaf_list_events`"*.
+- **Talk track:** *"Same story as reviews, different door. The contact form is unauthenticated
+  free text — irresistible to injection bots. The origin stores it parameterised and never
+  renders it as HTML, so we're not exploitable; the WAF catches the probe at the edge and the
+  volume flags the spam."*
+- **Not vulnerable by design:** parameterised insert, no HTML rendering — the stored payload
+  is inert.
+
 ---
 
-# Part B — Roadmap demos (planned, not yet built)
+# Part B — Roadmap demos
 
-Design detail (endpoints, headers, personas, effort) is in
-[DEMO-ENHANCEMENTS.md](DEMO-ENHANCEMENTS.md). Each will follow the same recipe as the built
-demos: an origin-emitted `X-<Domain>-Event` outcome header + a matching simulator persona +
-the Fastly control it feeds. Sketch of the eventual demo for each:
+**🏁 The P1–P9 roadmap is complete — every demo now lives in Part A above.** The mapping from
+each roadmap priority to its shipped demo:
 
-| Roadmap | Demo once built | Fastly control | Simulator persona |
+| Roadmap | Shipped demo | Fastly control | Simulator persona |
 |---|---|---|---|
-| ~~P2 · Gift cards~~ | ✅ shipped (balance check + mock redemption) — see [A12](#a12--gift-card-carding-balance-enumeration--gc-val-); selling deferred | NGWAF templated `GC-VAL-*` | `GiftcardBruteforce` |
-| ~~P3 · Payment carding~~ | ✅ shipped — see [A11](#a11--payment-carding-card-testing--cc-val-) | NGWAF templated `CC-VAL-*` | `CardFlood` |
-| ~~P4 · Limited drop~~ | ✅ shipped — see [A13](#a13--limited-drop-bot-rush-vs-the-challenge) | Bot Management challenge | `DropBot` |
-| ~~P5 · Promo codes~~ | ✅ shipped — see [A14](#a14--promo-code-brute-forcing-code-guessing) | Rate limiting / velocity | `PromoBruteforce` |
-| ~~P6 · Reviews (UGC)~~ | ✅ shipped — see [A15](#a15--review-spam--injection-ugc--waf-xsssqli) | WAF injection + content-spam | `ReviewSpam` |
-| ~~P7 · Search suggest~~ | ✅ shipped — see [A16](#a16--search-suggest-flood-request-velocity--rate-limiting) | Rate limiting / velocity | `SearchFlood` |
-| ~~P8 · Order tracking~~ | ✅ shipped — see [A17](#a17--order-id-enumeration-idor--404-velocity) | Rate limiting / 404 velocity | `Enumerator` |
-| **P9 · Contact form** | Injection payloads at free-text fields | WAF injection | `attacker` |
+| ~~P1 · Honeypot + shadow APIs~~ | ✅ [A2](#a2--api-discovery) / [A3](#a3--honeypot-bot-signal) | API Discovery + NGWAF | `Scraper` |
+| ~~P2 · Gift cards~~ | ✅ [A12](#a12--gift-card-carding-balance-enumeration--gc-val-) (selling deferred) | NGWAF templated `GC-VAL-*` | `GiftcardBruteforce` |
+| ~~P3 · Payment carding~~ | ✅ [A11](#a11--payment-carding-card-testing--cc-val-) | NGWAF templated `CC-VAL-*` | `CardFlood` |
+| ~~P4 · Limited drop~~ | ✅ [A13](#a13--limited-drop-bot-rush-vs-the-challenge) | Bot Management challenge | `DropBot` |
+| ~~P5 · Promo codes~~ | ✅ [A14](#a14--promo-code-brute-forcing-code-guessing) | Rate limiting / velocity | `PromoBruteforce` |
+| ~~P6 · Reviews (UGC)~~ | ✅ [A15](#a15--review-spam--injection-ugc--waf-xsssqli) | WAF injection + content-spam | `ReviewSpam` |
+| ~~P7 · Search suggest~~ | ✅ [A16](#a16--search-suggest-flood-request-velocity--rate-limiting) | Rate limiting / velocity | `SearchFlood` |
+| ~~P8 · Order tracking~~ | ✅ [A17](#a17--order-id-enumeration-idor--404-velocity) | Rate limiting / 404 velocity | `Enumerator` |
+| ~~P9 · Contact form~~ | ✅ [A18](#a18--contact-form-injection-ugc--waf-xsssqli) | WAF injection + form-spam | `ContactSpam` |
 
-**Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 ✅ → P5 ✅ → P6 ✅ →
-P7 ✅ → P8 ✅ → P9 (next, last one). When one ships, move its row up into Part A with the concrete commands.
+**Optional follow-ups** (see [DEMO-ENHANCEMENTS.md](DEMO-ENHANCEMENTS.md)): the deferred
+gift-card *selling* flow, and the authenticity polish (blog, race-calendar banner, etc.).
 
 ---
 
@@ -522,6 +545,7 @@ admin password comes from `ADMIN_PASSWORD` or is random-generated on first seed.
 | `--reviews` | off | Add the review-spam / injection persona (A15 / WAF XSS-SQLi demo) |
 | `--search` | off | Add the search-suggest flood persona (A16 / rate-limit / velocity demo) |
 | `--enumerate` | off | Add the order-ID enumeration persona (A17 / IDOR / 404-velocity demo) |
+| `--contact` | off | Add the contact-form injection/spam persona (A18 / WAF injection demo) |
 | `--verbose` / `--quiet` | off | Per-request lines / suppress status line |
 
 **Key env vars:** `RESET_TEST_DOMAIN` (A7), `VITE_FASTLY_CHALLENGE_FILE` (A4),

@@ -31,6 +31,7 @@
  *   --reviews        add a review-spam / injection persona (WAF XSS/SQLi demo)
  *   --search         add a search-suggest flood persona (rate-limit / velocity demo)
  *   --enumerate      add an order-ID enumeration persona (tracking IDOR / 404-velocity demo)
+ *   --contact        add a contact-form injection/spam persona (WAF injection demo)
  *   --drop           add a drop-sniping bot persona (bot-management demo)
  *   --verbose        log every request line
  *   --quiet          suppress the periodic status line
@@ -65,6 +66,7 @@ const WITH_PROMO = has('promo');
 const WITH_REVIEWS = has('reviews');
 const WITH_SEARCH = has('search');
 const WITH_ENUMERATE = has('enumerate');
+const WITH_CONTACT = has('contact');
 const WITH_DROP = has('drop');
 const VERBOSE = has('verbose');
 const QUIET = has('quiet');
@@ -195,6 +197,7 @@ const CANONICAL = [
   'POST /api/payments/intent',
   'POST /api/payments/:paymentId/confirm',
   'POST /api/newsletter',
+  'POST /api/contact',
   'POST /api/gift-cards/check',
   'POST /api/checkout/promo',
   'GET /api/drops',
@@ -482,6 +485,22 @@ class Shopper {
       await call(this, 'POST', `/api/products/${this.lastSlug}/reviews`, 'POST /api/products/:slug/reviews', {
         token: this.token,
         body: { rating: randInt(3, 5), title: pick(['Recommended', 'Very happy', 'Grid-perfect', '']), body: pick(REVIEW_COPY) },
+      });
+    }
+    // Occasionally send a genuine contact message (a real store feature — and the
+    // endpoint the contact-spam persona floods with injection payloads).
+    if (chance(0.12)) {
+      await call(this, 'POST', '/api/contact', 'POST /api/contact', {
+        body: {
+          name: `Sim Shopper ${randInt(1, 999)}`,
+          email: `sim-${Date.now()}-${randInt(1000, 9999)}@sim.dev`,
+          subject: pick(['Shipping question', 'Provenance', 'Order help', '']),
+          message: pick([
+            'Do you ship internationally, and is it insured?',
+            'Is the certificate of authenticity included with this piece?',
+            'Can I combine two orders into one shipment?',
+          ]),
+        },
       });
     }
     if (chance(0.15) && this.cartId) {
@@ -889,6 +908,36 @@ class Enumerator {
   }
 }
 
+// ----------------------------- contact-form injection / spam persona -----------------------------
+// Floods the public contact form with XSS/SQLi payloads and spam in the free-text
+// fields — a classic WAF injection sink. The origin stores messages via a
+// parameterised insert and never renders them as HTML, so the app isn't
+// vulnerable; Fastly's WAF flags the injection strings and the volume is the
+// form-spam signal. No auth needed.
+
+class ContactSpam {
+  constructor(id) {
+    this.name = `contactspam-${id}`;
+    this.token = null;
+  }
+
+  async session() {
+    const bursts = randInt(8, 16);
+    for (let i = 0; i < bursts; i++) {
+      const inject = chance(0.7);
+      await call(this, 'POST', '/api/contact', 'POST /api/contact', {
+        body: {
+          name: inject ? pick(INJECTION_PAYLOADS) : `Buyer ${randInt(1, 9999)}`,
+          email: `spam-${randInt(1000, 9999)}@spam.dev`,
+          subject: inject ? pick(INJECTION_PAYLOADS) : pick(['Cheap deals', 'Business proposal', 'RE: your order']),
+          message: inject ? pick(INJECTION_PAYLOADS) : pick(REVIEW_COPY),
+        },
+      });
+      await sleep(randInt(30, 180)); // fast, bot-like
+    }
+  }
+}
+
 // ----------------------------- drop-sniping bot persona -----------------------------
 // Camps the live limited drop and floods add-to-cart to grab units before real
 // buyers — the traffic Fastly Bot Management challenges are meant to stop. This
@@ -1036,7 +1085,7 @@ const health = await preflight();
 console.log(c.bold(`\nParc Fermé traffic simulator → ${BASE}`));
 console.log(
   c.dim(
-    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_REVIEWS ? ' + reviewspam' : ''}${WITH_SEARCH ? ' + searchflood' : ''}${WITH_ENUMERATE ? ' + enumerator' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
+    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_REVIEWS ? ' + reviewspam' : ''}${WITH_SEARCH ? ' + searchflood' : ''}${WITH_ENUMERATE ? ' + enumerator' : ''}${WITH_CONTACT ? ' + contactspam' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
       (LOOPS !== null ? `${LOOPS} session(s) each` : `${DURATION_MS / 1000}s`) +
       ` · think ${DELAY_MIN}-${DELAY_MAX}ms`
   )
@@ -1054,6 +1103,7 @@ if (WITH_PROMO) actors.push(new PromoBruteforce(1));
 if (WITH_REVIEWS) actors.push(new ReviewSpam(1));
 if (WITH_SEARCH) actors.push(new SearchFlood(1));
 if (WITH_ENUMERATE) actors.push(new Enumerator(1));
+if (WITH_CONTACT) actors.push(new ContactSpam(1));
 if (WITH_DROP) actors.push(new DropBot(1));
 
 await Promise.all(actors.map((a) => runActor(a)));

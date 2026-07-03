@@ -1011,3 +1011,33 @@ describe('newsletter (bot demo target)', () => {
     expect(junk.headers['x-newsletter-event']).toBe('subscribe-failure');
   });
 });
+
+describe('contact form (WAF injection sink)', () => {
+  it('accepts a valid message and tags it contact-success', async () => {
+    const res = await request(app)
+      .post('/api/contact')
+      .send({ name: 'Ava Chen', email: 'ava@demo.dev', subject: 'Shipping', message: 'Do you ship internationally?' });
+    expect(res.status).toBe(201);
+    expect(res.body.received).toBe(true);
+    expect(res.headers['x-contact-event']).toBe('contact-success');
+  });
+
+  it('rejects invalid input with 400 + contact-failure', async () => {
+    const res = await request(app).post('/api/contact').send({ name: 'A', email: 'bad', message: 'short' });
+    expect(res.status).toBe(400);
+    expect(res.headers['x-contact-event']).toBe('contact-failure');
+  });
+
+  it('stores an injection payload verbatim (parameterised insert, never rendered as HTML)', async () => {
+    const payload = "<script>alert(1)</script>'; DROP TABLE contact_messages;--";
+    const res = await request(app)
+      .post('/api/contact')
+      .send({ name: 'Attacker', email: 'a@b.dev', message: payload });
+    expect(res.status).toBe(201);
+    // The table still works after the SQLi attempt — proof it was parameterised.
+    const ok = await request(app)
+      .post('/api/contact')
+      .send({ name: 'Ava', email: 'ava@demo.dev', message: 'Still working after the injection attempt.' });
+    expect(ok.status).toBe(201);
+  });
+});

@@ -17,6 +17,7 @@ import { Information } from './pages/Information';
 import { Drops } from './pages/Drops';
 import { GiftCards } from './pages/GiftCards';
 import { TrackOrder } from './pages/TrackOrder';
+import { Contact } from './pages/Contact';
 import { About } from './pages/About';
 import { NotFound } from './pages/NotFound';
 import { AdminLayout } from './pages/admin/AdminLayout';
@@ -81,6 +82,7 @@ export default function App() {
                 <Route path="/information" element={<Information />} />
                 <Route path="/gift-cards" element={<GiftCards />} />
                 <Route path="/track" element={<TrackOrder />} />
+                <Route path="/contact" element={<Contact />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />

@@ -103,7 +103,7 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   (`GET /api/track/:orderId` — **public**, no auth; a low-stakes enumeration/IDOR target
   with guessable `PF-XXXXXX` ids; returns status + destination city + placed date only,
   **never PII**; sets **`X-Track-Event`** `track-found|track-miss` for Fastly 404-velocity
-  rules), `images` (serves `server/public/products/*.jpg` real photos, falls back to a
+  rules), `images` (serves real photos from `server/public/products/` — `.jpg/.jpeg/.png/.webp`, whichever exists per seed — falls back to a
   deterministic generated SVG; both `Cache-Control: max-age=86400, immutable`), `cart`
   (add-to-cart sets **`X-Cart-Event`** `add-success|failure`), `orders` (orders + mock
   payments: Luhn check, derive brand/last4, **discard card**, decrement stock, clear cart;
@@ -128,7 +128,7 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   and subtracts its discount from the charge before any gift card, no ledger; the discount
   helper `promoDiscountCents` + `PROMO_CODE_REGEX` live in `checkout.ts`), `shadow` (honeypot +
   undocumented surface — see below). `helpers.ts` has `mapProduct`,
-  `imageUrl` (decides jpg vs svg), `PRODUCT_SELECT`, id/slug helpers.
+  `imageUrl` (resolves `<seed>` to the on-disk photo `.jpg/.jpeg/.png/.webp`, else generated svg), `PRODUCT_SELECT`, id/slug helpers.
 - **Outcome headers** — every abuse-prone use case sets one `X-<Domain>-Event` response
   header (auth/payment/giftcard/promo/review/track/contact/order/cart/newsletter) so Fastly rules key off the origin's
   verdict. Convention: `<domain>-success` before the success response, `<domain>-failure`

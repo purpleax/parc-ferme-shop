@@ -24,30 +24,45 @@ export interface ProductRow {
   created_at: string;
 }
 
-// Photos live in server/public/products/<seed>.jpg (fetched by scripts/fetch-images.mjs).
-// Products without a photo fall back to the generated SVG artwork.
-let photoCache: Set<string> | null = null;
+// Photos live in server/public/products/<seed>.<ext> (fetched by
+// scripts/fetch-images.mjs, or added by hand). We accept the common web image
+// formats and serve whatever is actually on disk — express.static sets the right
+// Content-Type per extension. Products without a photo fall back to the generated
+// SVG artwork. If several extensions share one seed, PHOTO_EXTENSIONS order wins.
+const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+let photoCache: Map<string, string> | null = null;
 let photoCacheTime = 0;
 
-function hasPhoto(seed: string): boolean {
+// Returns the on-disk extension for a seed's photo, or null if there's no photo.
+function photoExt(seed: string): string | null {
   if (!photoCache || Date.now() - photoCacheTime > 10_000) {
+    const map = new Map<string, string>();
     try {
-      photoCache = new Set(
-        fs.readdirSync(config.photosDir)
-          .filter((f) => f.endsWith('.jpg'))
-          .map((f) => f.slice(0, -4))
-      );
+      for (const file of fs.readdirSync(config.photosDir)) {
+        const dot = file.lastIndexOf('.');
+        if (dot < 1) continue;
+        const ext = file.slice(dot + 1).toLowerCase();
+        const rank = PHOTO_EXTENSIONS.indexOf(ext);
+        if (rank === -1) continue;
+        const name = file.slice(0, dot);
+        const current = map.get(name);
+        if (current === undefined || rank < PHOTO_EXTENSIONS.indexOf(current)) {
+          map.set(name, ext);
+        }
+      }
     } catch {
-      photoCache = new Set();
+      // photos dir missing — everything falls back to the generated SVG art
     }
+    photoCache = map;
     photoCacheTime = Date.now();
   }
-  return photoCache.has(seed);
+  return photoCache.get(seed) ?? null;
 }
 
 export function imageUrl(seed: string): string {
-  return hasPhoto(seed)
-    ? `/api/images/products/${seed}.jpg`
+  const ext = photoExt(seed);
+  return ext
+    ? `/api/images/products/${seed}.${ext}`
     : `/api/images/products/${seed}.svg`;
 }
 

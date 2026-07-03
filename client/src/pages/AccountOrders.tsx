@@ -30,11 +30,11 @@ export function AccountOrders() {
   if (orders.length === 0) {
     return (
       <EmptyState
-        title="No orders yet"
-        body="When you place an order it will show up here."
+        title="Your garage is empty"
+        body="No orders on the board yet — once you place one, you'll track it here."
         action={
           <Link to="/shop" className="rounded-full bg-snow px-6 py-2.5 text-sm font-medium text-carbon transition hover:bg-accent">
-            Start shopping
+            Enter the vault
           </Link>
         }
       />

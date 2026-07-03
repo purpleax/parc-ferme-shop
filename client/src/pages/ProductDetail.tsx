@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api';
 import type { Product, Review, ReviewsResponse } from '../lib/types';
 import { formatPrice, formatDate } from '../lib/format';
 import { getErrorMessage } from '../lib/errors';
+import { pushRecentlyViewed } from '../lib/storage';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useDeviceVerification } from '../context/FastlyChallengeContext';
@@ -29,6 +30,12 @@ export function ProductDetail() {
         setProduct(res.product);
         setRelated(res.related);
         setState('ready');
+        pushRecentlyViewed({
+          slug: res.product.slug,
+          name: res.product.name,
+          image: res.product.image,
+          priceCents: res.product.priceCents,
+        });
       })
       .catch((err) => {
         setState(err instanceof ApiError && err.status === 404 ? 'missing' : 'missing');

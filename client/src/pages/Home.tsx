@@ -6,6 +6,8 @@ import { formatPrice } from '../lib/format';
 import { ProductCard } from '../components/ProductCard';
 import { ProductCardSkeleton } from '../components/ui';
 import { Counter, Magnetic, Marquee, Reveal, SpeedCanvas, TiltCard, useParallax } from '../components/fx';
+import { RaceCalendarBanner } from '../components/RaceCalendar';
+import { RecentlyViewed } from '../components/RecentlyViewed';
 
 const CIRCUITS = ['Monaco', 'Monza', 'Spa', 'Suzuka', 'Silverstone', 'Interlagos', 'Imola', 'Zandvoort'];
 
@@ -136,6 +138,9 @@ export function Home() {
   return (
     <div>
       <Hero featured={featured?.[0] ?? null} />
+
+      <RaceCalendarBanner />
+      <RecentlyViewed />
 
       <Marquee items={CIRCUITS} />
 

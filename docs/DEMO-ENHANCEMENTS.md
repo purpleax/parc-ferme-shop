@@ -278,9 +278,16 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 - ~~**"Paddock Notes" blog**~~ ✅ shipped — `GET /api/posts` + `/api/posts/:slug`, seeded
   in-character posts, `/journal` list + `/journal/:slug` pages (nav-linked). Pure public,
   cacheable content for the edge cache-hit story.
-- **Race-calendar banner** — "Next up: Monza · 3 days." Cheap, on-brand, cacheable.
-- **Recently-viewed / trending ticker** on the homepage.
-- **In-character loading / empty states** — "Formation lap…", "Your garage is empty."
+- ~~**Race-calendar banner**~~ ✅ shipped — "Next up: British GP — Silverstone · 2 days to go"
+  on the homepage, computed from a client-side 2026 calendar
+  ([client/src/components/RaceCalendar.tsx](../client/src/components/RaceCalendar.tsx)).
+- ~~**Recently-viewed / trending ticker**~~ ✅ shipped — homepage rail of the visitor's
+  recently-viewed pieces (localStorage), falling back to "Trending now" (featured) for a
+  first-time visitor ([client/src/components/RecentlyViewed.tsx](../client/src/components/RecentlyViewed.tsx)).
+- ~~**In-character empty states**~~ ✅ shipped — e.g. Shop "Off the grid", account orders
+  "Your garage is empty". (Product grids already use skeleton loaders.)
+
+**🏁 All authenticity polish is shipped.**
 
 ---
 
@@ -295,8 +302,9 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 7. ~~**Search autocomplete** (P7)~~ ✅ shipped — highest-volume endpoint + velocity/rate-limit target.
 8. ~~**Order tracking** (P8)~~ ✅ shipped — low-stakes enumeration/IDOR target (no PII).
 9. ~~**Contact form** (P9)~~ ✅ shipped — free-text WAF injection sink + form spam.
-10. Authenticity polish as time allows — good for the CDN cache story.
+10. ~~Authenticity polish~~ ✅ shipped — blog, race-calendar banner, recently-viewed ticker,
+    in-character empty states.
 
-**🏁 The P1–P9 security-demo roadmap is complete**, and the deferred gift-card *selling*
-flow (see P2) is now shipped too. Remaining optional work: the authenticity polish below.
-Each of P2–P9 was independent; nothing blocked anything else.
+**🏁 Everything on this doc is shipped** — the P1–P9 security-demo roadmap, the gift-card
+*selling* follow-up (see P2), and all the authenticity polish below. Each item was
+independent; nothing blocked anything else.

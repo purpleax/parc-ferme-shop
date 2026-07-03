@@ -196,8 +196,8 @@ export function Shop() {
             </div>
           ) : data && data.items.length === 0 ? (
             <EmptyState
-              title="Nothing here yet"
-              body={search ? `We couldn't find anything matching “${search}”. Try a different search.` : 'No products match these filters.'}
+              title="Off the grid"
+              body={search ? `Nothing in the vault matches “${search}”. Try another search.` : 'No pieces match these filters — try widening the net.'}
               action={
                 <button
                   onClick={() => setParams(new URLSearchParams())}

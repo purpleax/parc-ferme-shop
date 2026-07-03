@@ -46,8 +46,9 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 - **P9 — Contact form** — `POST /api/contact` free-text WAF injection sink (`X-Contact-Event`);
   stored parameterised, never rendered as HTML; `/contact` page; `--contact` persona.
 
-**🏁 The P1–P9 security-demo roadmap is complete**, plus the gift-card *selling* follow-up.
-Remaining optional work: authenticity polish (blog, race-calendar banner, recently-viewed ticker).
+**🏁 Everything planned is shipped** — the P1–P9 security-demo roadmap, the gift-card
+*selling* follow-up, and all the authenticity polish (Paddock Notes blog, race-calendar
+banner, recently-viewed/trending ticker, in-character empty states).
 
 ## Stack & architecture
 

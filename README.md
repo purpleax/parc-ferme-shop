@@ -179,6 +179,14 @@ the gift-card balance) from the amount charged. Neither is decremented — both 
 reusable by design.
 Admins progress orders through `paid → shipped → delivered` (or `cancelled`).
 
+### Storefront touches
+
+Beyond the catalogue, the SPA has a few authenticity touches: a **"Paddock Notes"** blog
+(`/journal`, cacheable content), a homepage **race-calendar banner** ("Next up: …") computed
+from a client-side 2026 calendar, a **recently-viewed** rail (localStorage) that falls back to
+**"Trending now"** for first-time visitors, and in-character empty states. Gift cards can be
+**bought** on `/gift-cards` (mints a funded code) as well as checked and redeemed.
+
 ## 2. Project structure
 
 ```

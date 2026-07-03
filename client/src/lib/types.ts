@@ -32,6 +32,13 @@ export interface ReviewsResponse {
   summary: { count: number; average: number };
 }
 
+export interface RecentProduct {
+  slug: string;
+  name: string;
+  image: string;
+  priceCents: number;
+}
+
 export interface PostSummary {
   slug: string;
   title: string;

@@ -17,3 +17,28 @@ function createStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
 }
 
 export const storage = createStorage();
+
+// Recently-viewed products (client-only, for the homepage ticker). Most-recent
+// first, deduped by slug, capped so the list stays small.
+import type { RecentProduct } from './types';
+
+const RECENT_KEY = 'ao_recent';
+const RECENT_MAX = 8;
+
+export function getRecentlyViewed(): RecentProduct[] {
+  try {
+    const raw = storage.getItem(RECENT_KEY);
+    return raw ? (JSON.parse(raw) as RecentProduct[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function pushRecentlyViewed(item: RecentProduct): void {
+  try {
+    const next = [item, ...getRecentlyViewed().filter((p) => p.slug !== item.slug)].slice(0, RECENT_MAX);
+    storage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // storage unavailable — recently-viewed is best-effort
+  }
+}

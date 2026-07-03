@@ -464,6 +464,22 @@ export const openapiSpec = {
         responses: { '200': { description: 'SVG image' } },
       },
     },
+    '/api/images/champions/{slug}.jpg': {
+      get: {
+        tags: ['Catalog'],
+        summary: 'World Champion headshot (cacheable, max-age=86400)',
+        parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string', example: 'ayrton-senna' } }],
+        responses: { '200': { description: 'JPEG image' }, '404': { description: 'No photo for this driver (client falls back to the generated SVG avatar)' } },
+      },
+    },
+    '/api/images/champions/{slug}.svg': {
+      get: {
+        tags: ['Catalog'],
+        summary: 'Deterministic driver avatar fallback (cacheable, max-age=86400)',
+        parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'SVG image' } },
+      },
+    },
     '/api/cart': {
       post: { tags: ['Cart'], summary: 'Create an anonymous cart', responses: { '201': { description: 'New cart', ...json({ type: 'object', properties: { cart: { $ref: '#/components/schemas/Cart' } } }) } } },
     },

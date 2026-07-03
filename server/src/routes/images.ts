@@ -13,6 +13,17 @@ router.use(
   })
 );
 
+// World Champion headshots (server/public/champions/*.jpg, fetched from
+// Wikimedia Commons by scripts/fetch-champions.mjs), CDN-cacheable.
+router.use(
+  '/champions',
+  express.static(config.championsDir, {
+    maxAge: '1d',
+    immutable: true,
+    setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=86400, immutable'),
+  })
+);
+
 // Curated premium gradient palettes [from, to, accent]
 const PALETTES: [string, string, string][] = [
   ['#2d3a2e', '#5c7156', '#e8e0d0'], // forest
@@ -75,6 +86,38 @@ router.get('/products/:seed.svg', (req, res) => {
   res.setHeader('Content-Type', 'image/svg+xml');
   res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
   res.send(buildSvg(seed));
+});
+
+// Deterministic initials avatar — fallback for champions without a photo.
+function buildAvatarSvg(seed: string): string {
+  const h = hashSeed(seed);
+  const [from, to, accent] = PALETTES[h % PALETTES.length];
+  const initials = seed
+    .split('-')
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+    .slice(0, 3);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" role="img" aria-label="Driver portrait placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${from}"/>
+      <stop offset="100%" stop-color="${to}"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="500" fill="url(#bg)"/>
+  <circle cx="200" cy="185" r="70" fill="${accent}" opacity="0.25"/>
+  <path d="M 80 430 Q 200 300 320 430 L 320 500 L 80 500 Z" fill="${accent}" opacity="0.18"/>
+  <text x="200" y="205" text-anchor="middle" font-family="Georgia, serif" font-size="56"
+    fill="${accent}" opacity="0.9">${initials}</text>
+  <rect x="14" y="14" width="372" height="472" fill="none" stroke="${accent}" stroke-width="1" opacity="0.3"/>
+</svg>`;
+}
+
+router.get('/champions/:slug.svg', (req, res) => {
+  const slug = String(req.params.slug).slice(0, 120);
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+  res.send(buildAvatarSvg(slug));
 });
 
 export default router;

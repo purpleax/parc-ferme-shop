@@ -104,7 +104,11 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   with guessable `PF-XXXXXX` ids; returns status + destination city + placed date only,
   **never PII**; sets **`X-Track-Event`** `track-found|track-miss` for Fastly 404-velocity
   rules), `images` (serves real photos from `server/public/products/` — `.jpg/.jpeg/.png/.webp`, whichever exists per seed — falls back to a
-  deterministic generated SVG; both `Cache-Control: max-age=86400, immutable`), `cart`
+  deterministic generated SVG; also `/api/images/champions/<slug>.jpg` World Champion
+  headshots from `server/public/champions/` (fetched by `npm run fetch-champions`,
+  attribution in its `sources.json`) with an `<slug>.svg` initials-avatar fallback,
+  used by the client's F1 History page (`client/src/data/champions.ts` holds the 35
+  champion bios); all `Cache-Control: max-age=86400, immutable`), `cart`
   (add-to-cart sets **`X-Cart-Event`** `add-success|failure`), `orders` (orders + mock
   payments: Luhn check, derive brand/last4, **discard card**, decrement stock, clear cart;
   order creation sets **`X-Order-Event`** `order-created|order-failed`, and every payment
@@ -192,7 +196,10 @@ Management" badge. Key facts that bite if missed:
 - Images under `server/public/products/`: all 26 product photos are project-supplied
   renders; the category tiles + hero image are third-party Wikimedia Commons (various
   licenses — `sources.json` lists them); code is MIT. `fetch-images` skips any seed that already has a photo
-  in any format, so it won't shadow a supplied `.png` with a downloaded `.jpg`.
+  in any format, so it won't shadow a supplied `.png` with a downloaded `.jpg`. The champion
+  headshots under `server/public/champions/` are all Wikimedia Commons (each driver's
+  Wikipedia lead image; that folder's `sources.json` lists license/artist per file) and
+  `fetch-champions` follows the same skip-if-present rule.
 - **Adding / changing a product photo (the agreed workflow):** images are baked into the
   repo (committed → persist across redeploys), not uploaded at runtime. A product's photo is
   resolved from its `image_seed` (= `slugify(name)`): `imageUrl()` serves

@@ -95,6 +95,18 @@ describe('catalog', () => {
     expect(res.headers['cache-control']).toContain('max-age=86400');
   });
 
+  it('serves cacheable champion headshots with an SVG avatar fallback', async () => {
+    const photo = await request(app).get('/api/images/champions/ayrton-senna.jpg');
+    expect(photo.status).toBe(200);
+    expect(photo.headers['content-type']).toContain('image/jpeg');
+    expect(photo.headers['cache-control']).toContain('max-age=86400');
+
+    const fallback = await request(app).get('/api/images/champions/no-such-driver.svg');
+    expect(fallback.status).toBe(200);
+    expect(fallback.headers['content-type']).toContain('image/svg+xml');
+    expect(fallback.headers['cache-control']).toContain('max-age=86400');
+  });
+
   it('lists categories', async () => {
     const res = await request(app).get('/api/categories');
     expect(res.body.categories.length).toBe(6);

@@ -44,6 +44,7 @@ export const config = {
   dbPath: process.env.DATABASE_PATH ?? path.join(__dirname, '..', 'data', 'store.db'),
   logFile: process.env.LOG_FILE ?? path.join(__dirname, '..', 'logs', 'api.log'),
   photosDir: process.env.PHOTOS_DIR ?? path.join(__dirname, '..', 'public', 'products'),
+  championsDir: process.env.CHAMPIONS_DIR ?? path.join(__dirname, '..', 'public', 'champions'),
   clientDist: path.join(__dirname, '..', '..', 'client', 'dist'),
   // Opt-in test affordance: forgot-password returns the reset token/link in its
   // response ONLY for emails on this domain (empty = disabled). Lets a bulk test

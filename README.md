@@ -25,6 +25,7 @@ module (no native build step) · JWT auth · mock payments · OpenAPI/Swagger do
 npm run setup         # installs root, server and client dependencies
 npm run seed          # creates server/data/store.db with demo data
 npm run fetch-images  # (optional) downloads real F1 photos from Wikimedia Commons
+npm run fetch-champions  # (optional) downloads World Champion headshots (Wikimedia Commons)
 npm run dev           # starts API (:4000) and frontend (:5173) together
 ```
 
@@ -176,9 +177,11 @@ Design decisions that matter for a security demo:
   stale or cross-user data. (`private` is what Fastly's default VCL acts on — it
   ignores a bare `no-store` and falls back to its default TTL.) The public
   catalogue is deliberately left cacheable.
-- **Cacheable image endpoint:** `/api/images/products/{seed}.jpg` serves real
+- **Cacheable image endpoints:** `/api/images/products/{seed}.jpg` serves real
   product photography and `/api/images/products/{seed}.svg` generates deterministic
-  fallback art — both with `Cache-Control: public, max-age=86400, immutable`, ideal
+  fallback art; `/api/images/champions/{slug}.jpg` serves the World Champion
+  headshots used by the F1 History page (with an `{slug}.svg` generated-avatar
+  fallback) — all with `Cache-Control: public, max-age=86400, immutable`, ideal
   for demonstrating CDN cache hit ratios.
 - **Consistent error envelope:** `{ "error": { "code", "message", "details?",
   "requestId" } }` with realistic status codes (400/401/402/403/404/409).
@@ -218,7 +221,8 @@ from a client-side 2026 calendar, a **recently-viewed** rail (localStorage) that
 ├── scripts/
 │   ├── demo.mjs            # end-to-end API smoke test (correctness gate)
 │   ├── simulate.mjs        # multi-user traffic generator (API discovery/WAF demos)
-│   └── fetch-images.mjs    # one-time F1 photo downloader (Wikimedia Commons)
+│   ├── fetch-images.mjs    # one-time F1 photo downloader (Wikimedia Commons)
+│   └── fetch-champions.mjs # one-time World Champion headshot downloader (Wikimedia Commons)
 ├── Dockerfile              # added last — see Docker section
 ├── docker-compose.yml
 ├── server/
@@ -237,6 +241,7 @@ from a client-side 2026 calendar, a **recently-viewed** rail (localStorage) that
 │   │   └── routes/         # auth, catalog, images, cart, orders+payments,
 │   │                       # admin, misc (health/newsletter)
 │   ├── public/products/    # product photos (jpg/png) + sources.json attribution
+│   ├── public/champions/   # World Champion headshots (jpg) + sources.json attribution
 │   ├── test/api.test.ts    # 31 API tests (vitest + supertest, in-memory DB)
 │   ├── data/store.db       # SQLite database (created by seed, gitignored)
 │   └── logs/api.log        # JSON request log (created at runtime, gitignored)
@@ -282,6 +287,8 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `GET /api/products/{slug}/reviews` | — | List product reviews + summary |
 | `POST /api/products/{slug}/reviews` | JWT | Post a review (UGC injection/spam demo target) |
 | `GET /api/images/products/{seed}.svg` | — | Cacheable generated product art |
+| `GET /api/images/champions/{slug}.jpg` | — | Cacheable World Champion headshot |
+| `GET /api/images/champions/{slug}.svg` | — | Cacheable generated driver avatar (fallback) |
 | `POST /api/cart` | — | Create anonymous cart |
 | `GET/DELETE /api/cart/{cartId}` | — | Read / empty cart |
 | `POST /api/cart/{cartId}/items` | — | Add item (stock-checked) |
@@ -624,5 +631,11 @@ roadmap is in **[docs/DEMO-ENHANCEMENTS.md](docs/DEMO-ENHANCEMENTS.md)**.
   Every Wikimedia file's source URL, author and license are recorded in
   `server/public/products/sources.json`; those images remain under their original
   licenses (various CC / public-domain terms) and are **not** covered by the MIT
-  license above. "Parc Fermé" is a fictional brand; all products, drivers, teams,
-  prices and provenance are invented for demonstration purposes.
+  license above.
+- **World Champion headshots** in `server/public/champions/` (shown on the F1
+  History page) are downloaded from Wikimedia Commons by `npm run fetch-champions`,
+  with per-file source, author and license recorded in
+  `server/public/champions/sources.json` — the same original-license terms apply.
+- "Parc Fermé" is a fictional brand; all products, prices and provenance are
+  invented for demonstration purposes. The F1 History page describes real drivers
+  and events for editorial context.

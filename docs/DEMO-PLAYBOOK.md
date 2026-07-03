@@ -121,6 +121,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **Setup:** behind Fastly with API Discovery / API Security enabled.
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --users 6 --duration 180
   ```
   The simulator drives ~44 documented endpoints (it prints a coverage report) **and** the
@@ -143,6 +144,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **Setup:** behind Fastly with NGWAF.
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate            # the scraper persona reads robots.txt and walks the trap
   # or hit it directly:
   curl -sI http://localhost:4000/api/special-offers | grep -i x-trap   # → X-Trap: honeypot
@@ -206,6 +208,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **Run:**
   ```bash
   # Credential-stuffing shape: many logins, mostly failures
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --users 8 --duration 120
   # or by hand — watch the header flip:
   curl -sI -X POST http://localhost:4000/api/auth/login \
@@ -234,6 +237,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   ```
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   python3 scripts/reset_flood.py --base http://localhost:4000 \
       --domain resettest.dev --count 100 --fail-rate 0.25
   ```
@@ -252,6 +256,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   paths). The newsletter endpoint is a deliberate bot-attractive target.
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --users 12 --duration 120 --delay 0-50    # high-volume, low think-time
   ```
 - **Show in Fastly:** 429s / blocks at the edge and request-rate per source IP. Ask Claude:
@@ -311,6 +316,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **Setup:** behind Fastly NGWAF with the card-testing (CC-VAL) templated rules enabled.
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --carding --duration 120
   # or watch the header flip by hand:
   curl -sI -X POST http://localhost:4000/api/payments/intent \
@@ -339,6 +345,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
 - **Setup:** behind Fastly NGWAF with the gift-card (GC-VAL) templated rules enabled.
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --giftcarding --duration 120
   # or by hand:
   curl -sI -X POST http://localhost:4000/api/gift-cards/check \
@@ -371,6 +378,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   ```bash
   # Point a browser at /drops — one drop is live, one counts down. Add-to-cart is gated
   # by the challenge badge. Then unleash the bot:
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --drop --duration 120
   ```
   The `--drop` persona (a headless HTTP client — no browser, no challenge token) camps the
@@ -393,6 +401,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   per source IP (custom signal — same shape as the templated card/gift-card rules).
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --promo --duration 120
   # or by hand:
   curl -sI -X POST http://localhost:4000/api/checkout/promo \
@@ -423,6 +432,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   `X-Review-Event: review-success` per source (content-spam).
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --reviews --duration 120
   # or by hand (needs a token):
   TOKEN=$(curl -s -X POST localhost:4000/api/auth/login -H 'content-type: application/json' \
@@ -454,6 +464,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   counts requests at the edge regardless of cache.)
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --search --duration 120
   # or by hand:
   curl -s "http://localhost:4000/api/search/suggest?q=hel" | jq '.suggestions[].name'
@@ -479,6 +490,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   404 (`X-Track-Event: track-miss`) rate per source IP.
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --enumerate --duration 120
   # or by hand:
   curl -si http://localhost:4000/api/track/PF-1A7F2K | grep -i x-track-event   # track-found (200)
@@ -505,6 +517,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   an optional velocity rule on `X-Contact-Event` per source (form spam).
 - **Run:**
   ```bash
+  # from the repo root, with the API running (npm run dev):
   npm run simulate -- --contact --duration 120
   # or by hand:
   curl -si -X POST localhost:4000/api/contact -H 'content-type: application/json' \

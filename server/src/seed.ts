@@ -214,10 +214,10 @@ export function seedDatabase(db: Db) {
   // slugs have no photo of their own.
   const drops: { sku: string; name: string; cat: string; price: number; stock: number; dropOffset: string; perCustomer: number; imageSeed: string; description: string }[] = [
     { sku: 'PF-DR-001', name: 'Senna Legacy Signed Tribute Helmet — Drop', cat: 'helmets', price: 45000, stock: 8, dropOffset: '-30 minutes', perCustomer: 1,
-      imageSeed: '1988-season-tribute-mini-helmet-1-2',
+      imageSeed: 'senna-legacy-signed-tribute-helmet-drop',
       description: 'A numbered tribute helmet hand-signed under authentication, released in a single limited drop of eight. One per customer — no exceptions, no restocks.' },
     { sku: 'PF-DR-002', name: 'Midnight Grid 2026 Launch Cap — Drop', cat: 'collectibles', price: 6500, stock: 25, dropOffset: '+2 days', perCustomer: 2,
-      imageSeed: 'team-cap-2026-limited-edition',
+      imageSeed: 'midnight-grid-2026-launch-cap-drop',
       description: 'The launch-livery cap in a blacked-out midnight colourway, released only at the drop. Twenty-five pieces, two per customer, gone the moment the clock hits zero.' },
   ];
   for (const d of drops) {

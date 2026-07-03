@@ -114,7 +114,12 @@ let failed = 0;
 
 for (const item of MANIFEST) {
   const dest = path.join(OUT_DIR, `${item.seed}.jpg`);
-  if (!FORCE && fs.existsSync(dest)) {
+  // A photo in any supported format counts as present — hand-supplied .png/.webp
+  // images must not be shadowed by a re-downloaded .jpg (jpg wins the extension race).
+  const already = ['jpg', 'jpeg', 'png', 'webp'].some((ext) =>
+    fs.existsSync(path.join(OUT_DIR, `${item.seed}.${ext}`))
+  );
+  if (!FORCE && already) {
     skipped++;
     continue;
   }

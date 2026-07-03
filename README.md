@@ -28,11 +28,13 @@ npm run fetch-images  # (optional) downloads real F1 photos from Wikimedia Commo
 npm run dev           # starts API (:4000) and frontend (:5173) together
 ```
 
-Product photography is downloaded once into `server/public/products/` by
-`npm run fetch-images` (openly-licensed images from Wikimedia Commons; attribution
-recorded in `server/public/products/sources.json`). The step is optional and
-re-runnable — any product without a photo automatically falls back to generated
-SVG artwork, so the store is fully functional without it.
+Most product photos are committed to the repo in `server/public/products/`.
+`npm run fetch-images` fills any gaps with openly-licensed images from Wikimedia
+Commons (attribution recorded in `server/public/products/sources.json`); it skips
+every product that already has a photo in any supported format, so it never
+overwrites supplied images. The step is optional and re-runnable — any product
+without a photo automatically falls back to generated SVG artwork, so the store
+is fully functional without it.
 
 ### Providing your own product images
 
@@ -234,7 +236,7 @@ from a client-side 2026 calendar, a **recently-viewed** rail (localStorage) that
 │   │   ├── spec-cli.ts     # exports openapi.ts → openapi.json + openapi.yaml
 │   │   └── routes/         # auth, catalog, images, cart, orders+payments,
 │   │                       # admin, misc (health/newsletter)
-│   ├── public/products/    # product photos (*.jpg) + sources.json attribution
+│   ├── public/products/    # product photos (jpg/png) + sources.json attribution
 │   ├── test/api.test.ts    # 31 API tests (vitest + supertest, in-memory DB)
 │   ├── data/store.db       # SQLite database (created by seed, gitignored)
 │   └── logs/api.log        # JSON request log (created at runtime, gitignored)
@@ -616,10 +618,11 @@ roadmap is in **[docs/DEMO-ENHANCEMENTS.md](docs/DEMO-ENHANCEMENTS.md)**.
 ## Attribution & license
 
 - **Code** is released under the MIT License (see [`LICENSE`](LICENSE)).
-- **Product photography** in `server/public/products/` is downloaded from
+- **Product photography** in `server/public/products/` is a mix of project-supplied
+  renders and photos downloaded from
   [Wikimedia Commons](https://commons.wikimedia.org) by `npm run fetch-images`.
-  Each file's source URL, author and license are recorded in
-  `server/public/products/sources.json`. These images remain under their original
+  Every Wikimedia file's source URL, author and license are recorded in
+  `server/public/products/sources.json`; those images remain under their original
   licenses (various CC / public-domain terms) and are **not** covered by the MIT
   license above. "Parc Fermé" is a fictional brand; all products, drivers, teams,
   prices and provenance are invented for demonstration purposes.

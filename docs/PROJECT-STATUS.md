@@ -2,8 +2,7 @@
 
 > Snapshot for picking the project up in a fresh session. Current state: the P1–P9
 > security-demo roadmap, the gift-card *selling* follow-up, and all authenticity polish
-> are shipped. **Next task: Admin product image upload — see "Next up" below.** For *how
-> to work in the repo* see [`README.md`](../README.md); for the
+> are shipped. For *how to work in the repo* see [`README.md`](../README.md); for the
 > demo roadmap + status see [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS.md); for the
 > bot-challenge details see [`FASTLY-BOT-MANAGEMENT.md`](FASTLY-BOT-MANAGEMENT.md).
 
@@ -48,23 +47,9 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 - **P9 — Contact form** — `POST /api/contact` free-text WAF injection sink (`X-Contact-Event`);
   stored parameterised, never rendered as HTML; `/contact` page; `--contact` persona.
 
-**🏁 The P1–P9 roadmap, the gift-card *selling* follow-up, and all authenticity polish are
-shipped** (Paddock Notes blog, race-calendar banner, recently-viewed/trending ticker,
-in-character empty states).
-
-### ⏭️ Next up (planned, not started): Admin product image upload
-
-Let an admin upload a real product photo from **Admin → Products**, replacing the SVG
-placeholder — and use file upload as a WAF/upload-abuse demo. **Full plan + requirements +
-open decisions are in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS.md) → "NEXT UP — Admin
-product image upload".** Headlines to know before starting:
-
-- Uploads **must** land on the persistent `store-data` volume (`server/data/uploads/`), not
-  `server/public/products` (image-layer, not writable at runtime, wiped on redeploy).
-- Extend `helpers.imageUrl()` (check uploads dir first) + `routes/images.ts` to serve them.
-- Needs multipart parsing (add `multer`, or base64-in-JSON) — the app is `express.json` only.
-- Lean into security: magic-byte/content-type/size checks, reject SVG, `X-Upload-Event`
-  outcome header, cache-busting for changed images.
+**🏁 Everything planned is shipped** — the P1–P9 security-demo roadmap, the gift-card
+*selling* follow-up, and all authenticity polish (Paddock Notes blog, race-calendar banner,
+recently-viewed/trending ticker, in-character empty states).
 
 ## Deployment
 

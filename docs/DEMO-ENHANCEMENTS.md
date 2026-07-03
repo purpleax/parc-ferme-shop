@@ -4,71 +4,11 @@ Prioritised backlog of features that make Parc Fermé feel like a real store **a
 give Fastly WAF / Bot Management / API Discovery something concrete to catch.
 
 **Status: the original P1–P9 roadmap, the gift-card *selling* follow-up, and all the
-authenticity polish are shipped** (details below). The active item is now the
-**Admin product image upload** feature — see the next section.
+authenticity polish are shipped** (details below).
 
 Realism bar for all targets: **realistic but clearly fictional** — plausible endpoints
 and in-character copy, obviously fake F1 memorabilia, nothing that reads as a real
 gift-card or phishing kit.
-
----
-
-## ⏭️ NEXT UP — Admin product image upload (planned, not started)
-
-**Goal:** let an admin upload a real photo for a product from the **Admin → Products**
-page (create/edit), replacing the generated SVG placeholder. Bonus: file upload is a rich
-security surface, so this also becomes a WAF/upload-abuse demo.
-
-### Key constraint discovered (read first)
-Uploaded files **must be written to the persistent volume**, not the image layer.
-`config.photosDir` = `server/public/products` is baked into the Docker image (`COPY server/`)
-and is **not** node-writable at runtime and is **lost on every redeploy** (we wipe + rebuild).
-Only `server/data` and `server/logs` are on the writable `store-data` volume. So uploads go
-to a new **`server/data/uploads/`** dir (volume-backed, already `chown node`).
-
-### How images resolve today (so you know what to extend)
-- Products carry an `image_seed` (set to the slug on create — see `admin.ts`).
-- `helpers.imageUrl(seed)` returns `/api/images/products/<seed>.jpg` **iff** `<seed>.jpg`
-  exists in `photosDir`, else the generated `<seed>.svg`.
-- `routes/images.ts` serves `photosDir` as static + generates the SVG fallback.
-
-### Server work
-- **Multipart parsing:** add `multer` (pure-JS, fits the no-native-deps rule) — the app is
-  `express.json({limit:'100kb'})` only today. *Alt:* base64 data-URL in JSON (no dep, but
-  raise the limit; multer is cleaner). **Decide first.**
-- **Endpoint:** admin-only `POST /api/admin/products/:id/image` (multipart, field `image`).
-  Writes to `server/data/uploads/<image_seed>.<ext>`; ignore the client filename (derive the
-  name from `image_seed` → no path traversal). Set **`X-Upload-Event: upload-success|failure`**
-  (keeps the `X-<Domain>-Event` convention → new Fastly upload-abuse signal).
-- **Serve uploads:** extend `imageUrl()` to check `uploadsDir` **before** `photosDir` (then
-  SVG), and add `express.static(uploadsDir)` (or a resolver) to `routes/images.ts`.
-- **Config:** add `config.uploadsDir` (default `server/data/uploads`, env `UPLOADS_DIR`);
-  `db.ts`/Dockerfile already make `server/data` writable — just `mkdirSync` the subdir.
-- **Validation (lean into security):** enforce content-type **and magic bytes**
-  (jpeg/png/webp), max size (~5 MB), **reject SVG** (or sanitize — SVG = stored XSS),
-  sanitized name from `image_seed`. Fastly angle: edge file-upload inspection / size &
-  content-type enforcement.
-- **Cache-busting:** uploaded images change under the same seed URL, but image responses are
-  `immutable` (we already hit this stale-image trap with the drops photo). Append a `?v=<ts>`
-  or use a versioned filename so the edge/browser fetch the new file. **Decide the approach.**
-
-### Client work (`client/src/pages/admin/Products.tsx`)
-- Add a file input + current-image preview to the create/edit product form; POST the file as
-  `FormData` to the new endpoint (either on save or a dedicated "Upload photo" button), then
-  refresh the product so the new image shows. Surface validation errors.
-
-### Tests
-- Upload success writes the file and the product image resolves to it; rejects oversized /
-  non-image / SVG; admin-only (401/403 for a customer); client filename with `../` is ignored.
-
-### Docs to update when built
-OpenAPI spec (+ `npm run spec`), OUTCOME-HEADERS (add `X-Upload-Event`), README endpoint
-table + admin section, CLAUDE.md routes + `config.uploadsDir`, this doc, PROJECT-STATUS.
-
-### Open decisions for the new session
-1. **multer vs base64** (recommend multer). 2. **cache-busting** for changed images
-   (recommend `?v=` or versioned filename). 3. upload at **create time too**, or edit-only
-   (recommend edit-only first — the product/`image_seed` must exist).
 
 ## The recipe (why these are turnkey, not just features)
 

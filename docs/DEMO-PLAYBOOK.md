@@ -58,7 +58,7 @@ per demo.
 | A14 | Promo-code brute-forcing | ✅ | Rate limiting / velocity | `X-Promo-Event` header + `--promo` persona guess codes at the validation endpoint |
 | A15 | Review spam / injection | ✅ | WAF (XSS/SQLi) + velocity | `X-Review-Event` header + `--reviews` persona post injection/spam to review free-text |
 | A16 | Search-suggest flood | ✅ | Rate limiting / velocity | `GET /api/search/suggest` typeahead + `--search` persona floods the highest-volume endpoint |
-| B7 | Order-ID enumeration | ⛔ planned | NGWAF / rate limit | Roadmap P8 |
+| A17 | Order-ID enumeration | ✅ | Rate limiting / 404 velocity | `X-Track-Event` header + `--enumerate` persona walks guessed `PF-XXXXXX` IDs (no PII) |
 | B8 | Contact-form injection | ⛔ planned | WAF | Roadmap P9 |
 
 ---
@@ -445,6 +445,33 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   hundreds a second with no pauses. The edge doesn't need an origin verdict here — the volume
   itself is the signal, and the rate limiter caps it before it ever loads the origin."*
 
+## A17 · Order-ID enumeration (IDOR / 404 velocity)
+
+- **Demonstrates:** enumeration against a public, guessable-ID endpoint — the classic IDOR
+  shape — done safely on a low-stakes surface. A bot walks `PF-XXXXXX` order numbers hunting
+  for hits; the tell is a burst of 404s from one source.
+- **Setup:** behind Fastly with a rate-limit / block rule on `GET /api/track/*` keyed on the
+  404 (`X-Track-Event: track-miss`) rate per source IP.
+- **Run:**
+  ```bash
+  npm run simulate -- --enumerate --duration 120
+  # or by hand:
+  curl -si http://localhost:4000/api/track/PF-1A7F2K | grep -i x-track-event   # track-found (200)
+  curl -si http://localhost:4000/api/track/PF-ZZZZZZ | grep -i x-track-event   # track-miss  (404)
+  ```
+  The authentic surface is the public **`/track`** page (linked in the footer) — enter an
+  order number, see status + destination city. The `--enumerate` persona floods it with
+  guessed IDs.
+- **Show in Fastly:** the 404 / `track-miss` rate per source and the rule tripping. Ask
+  Claude: *"run `ngwaf_get_top_source_ips`"* / *"run `ngwaf_get_top_paths`"*.
+- **Talk track:** *"Guessable IDs plus a public endpoint is the textbook IDOR setup. We lean
+  into it on purpose — this endpoint returns only status and a destination city, never any
+  personal data, so enumeration leaks nothing. What it does produce is an unmistakable
+  pattern: hundreds of 404 misses from one client. The origin tags every lookup found/miss,
+  and the edge rate-limits the miss velocity."*
+- **No PII by design:** the response is status + city + placed date only. The demo is about
+  the *pattern*, not a data leak.
+
 ---
 
 # Part B — Roadmap demos (planned, not yet built)
@@ -462,11 +489,11 @@ the Fastly control it feeds. Sketch of the eventual demo for each:
 | ~~P5 · Promo codes~~ | ✅ shipped — see [A14](#a14--promo-code-brute-forcing-code-guessing) | Rate limiting / velocity | `PromoBruteforce` |
 | ~~P6 · Reviews (UGC)~~ | ✅ shipped — see [A15](#a15--review-spam--injection-ugc--waf-xsssqli) | WAF injection + content-spam | `ReviewSpam` |
 | ~~P7 · Search suggest~~ | ✅ shipped — see [A16](#a16--search-suggest-flood-request-velocity--rate-limiting) | Rate limiting / velocity | `SearchFlood` |
-| **P8 · Order tracking** | Sequential order-ID enumeration → 404 burst | NGWAF / rate limit | `Enumerator` |
+| ~~P8 · Order tracking~~ | ✅ shipped — see [A17](#a17--order-id-enumeration-idor--404-velocity) | Rate limiting / 404 velocity | `Enumerator` |
 | **P9 · Contact form** | Injection payloads at free-text fields | WAF injection | `attacker` |
 
 **Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 ✅ → P5 ✅ → P6 ✅ →
-P7 ✅ → P8 (next) → P9. When one ships, move its row up into Part A with the concrete commands.
+P7 ✅ → P8 ✅ → P9 (next, last one). When one ships, move its row up into Part A with the concrete commands.
 
 ---
 
@@ -494,6 +521,7 @@ admin password comes from `ADMIN_PASSWORD` or is random-generated on first seed.
 | `--promo` | off | Add the promo-code brute-force persona (A14 / promo-abuse demo) |
 | `--reviews` | off | Add the review-spam / injection persona (A15 / WAF XSS-SQLi demo) |
 | `--search` | off | Add the search-suggest flood persona (A16 / rate-limit / velocity demo) |
+| `--enumerate` | off | Add the order-ID enumeration persona (A17 / IDOR / 404-velocity demo) |
 | `--verbose` / `--quiet` | off | Per-request lines / suppress status line |
 
 **Key env vars:** `RESET_TEST_DOMAIN` (A7), `VITE_FASTLY_CHALLENGE_FILE` (A4),

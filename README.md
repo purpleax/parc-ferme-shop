@@ -254,6 +254,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `PATCH/DELETE /api/cart/{cartId}/items/{itemId}` | — | Update qty / remove |
 | `POST /api/orders` | JWT | Create order from cart |
 | `GET /api/orders` · `GET /api/orders/{id}` | JWT | Order history / detail (ownership enforced) |
+| `GET /api/track/{orderId}` | — | Public order tracking — status + city only, no PII (enumeration demo target) |
 | `POST /api/payments/intent` | JWT | Create mock payment intent |
 | `POST /api/payments/{id}/confirm` | JWT | Confirm with mock card (402 on decline) |
 | `POST /api/newsletter` | — | Subscribe (bot demo target — rate limited at the edge) |
@@ -272,8 +273,8 @@ Every abuse-prone use case sets a matching outcome header on the same
 `X-<Domain>-Event` convention, so a Fastly rule can key off the origin's verdict:
 `X-Payment-Event` (card testing / CC-VAL), `X-Giftcard-Event` (gift-card / GC-VAL),
 `X-Promo-Event` (promo-code guessing), `X-Review-Event` (review injection / spam),
-`X-Order-Event` (checkout), `X-Cart-Event` (add-to-cart), and `X-Newsletter-Event`
-(signup spam). **See
+`X-Track-Event` (order-ID enumeration), `X-Order-Event` (checkout), `X-Cart-Event`
+(add-to-cart), and `X-Newsletter-Event` (signup spam). **See
 [docs/OUTCOME-HEADERS.md](docs/OUTCOME-HEADERS.md)** for the full
 table of headers → values → the Fastly rule each feeds.
 
@@ -381,6 +382,7 @@ form (no semicolon) so it's exported to the process.
 | `--promo` | off | Add a promo-code brute-force persona (promo-abuse demo) |
 | `--reviews` | off | Add a review-spam / injection persona (WAF XSS/SQLi demo) |
 | `--search` | off | Add a search-suggest flood persona (rate-limit / velocity demo) |
+| `--enumerate` | off | Add an order-ID enumeration persona (tracking IDOR / 404-velocity demo) |
 | `--drop` | off | Add a drop-sniping bot persona (bot-management demo) |
 | `--verbose` | off | Log every request line |
 | `--quiet` | off | Suppress the periodic status line |
@@ -402,6 +404,11 @@ The `--search` persona floods `GET /api/search/suggest` (the header typeahead) w
 debounce — the opposite of a human who pauses between keystrokes — generating the request
 velocity an edge rate-limit / anomalous-velocity rule is meant to catch on the store's
 highest-volume endpoint.
+
+The `--enumerate` persona walks `GET /api/track/{orderId}` with guessed `PF-XXXXXX` order
+numbers — almost all unknown (404 / `track-miss`), the odd seeded hit (200 / `track-found`).
+The endpoint exposes only status + destination city (no PII), so the 404-burst *pattern* is
+the signal an edge rate-limit / block rule watches for.
 
 The `--carding` persona authenticates, stands up one pending order, then floods
 `POST /api/payments/{id}/confirm` with rotating card numbers — mostly declines and

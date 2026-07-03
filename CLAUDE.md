@@ -97,7 +97,11 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   a realistic WAF XSS/SQLi + content-spam target; sets **`X-Review-Event`**
   `review-success|failure`. Auth is checked **inside** the handler, not via `requireAuth`
   middleware, so even the 401 carries the failure header. Output is escaped by React — no
-  `dangerouslySetInnerHTML` — so stored injection payloads render inert), `images` (serves `server/public/products/*.jpg` real photos, falls back to a
+  `dangerouslySetInnerHTML` — so stored injection payloads render inert), `tracking`
+  (`GET /api/track/:orderId` — **public**, no auth; a low-stakes enumeration/IDOR target
+  with guessable `PF-XXXXXX` ids; returns status + destination city + placed date only,
+  **never PII**; sets **`X-Track-Event`** `track-found|track-miss` for Fastly 404-velocity
+  rules), `images` (serves `server/public/products/*.jpg` real photos, falls back to a
   deterministic generated SVG; both `Cache-Control: max-age=86400, immutable`), `cart`
   (add-to-cart sets **`X-Cart-Event`** `add-success|failure`), `orders` (orders + mock
   payments: Luhn check, derive brand/last4, **discard card**, decrement stock, clear cart;
@@ -120,7 +124,7 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   undocumented surface — see below). `helpers.ts` has `mapProduct`,
   `imageUrl` (decides jpg vs svg), `PRODUCT_SELECT`, id/slug helpers.
 - **Outcome headers** — every abuse-prone use case sets one `X-<Domain>-Event` response
-  header (auth/payment/giftcard/promo/review/order/cart/newsletter) so Fastly rules key off the origin's
+  header (auth/payment/giftcard/promo/review/track/order/cart/newsletter) so Fastly rules key off the origin's
   verdict. Convention: `<domain>-success` before the success response, `<domain>-failure`
   in a `catch` before rethrow; document in `openapi.ts` + `npm run spec` + add a row to
   `docs/OUTCOME-HEADERS.md` (the full reference).

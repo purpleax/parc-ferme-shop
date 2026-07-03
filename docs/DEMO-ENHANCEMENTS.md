@@ -231,15 +231,23 @@ rate-limiting / anomalous request-velocity detection.
 
 ---
 
-## Priority 8 — Order tracking (enumeration / IDOR)
+## Priority 8 — Order tracking (enumeration / IDOR)  ✅ SHIPPED
 
-- **Endpoint:** `GET /api/track/:orderId` — **public**, returns status + destination city
-  only, **no PII**. Order IDs are already short and guessable (`PF-XXXXXX`) — lean into it
-  *here*, on a low-stakes endpoint.
-- **Simulator:** `Enumerator` persona walking sequential/guessed IDs → burst of 404s.
-- **Fastly:** velocity of 404s / enumeration pattern → rate-limit or block.
+A deliberately low-stakes enumeration / IDOR target — guessable IDs, no auth, but
+nothing sensitive to leak.
 
-**Effort:** S. **Risk:** low (no PII exposed — that's the point).
+- **Done — endpoint:** `GET /api/track/:orderId` — **public**, returns status + destination
+  city + placed date only, **never any PII** (no name, address, email, items or totals).
+  Order IDs are short/guessable (`PF-XXXXXX`) by design. Sets `X-Track-Event: track-found |
+  track-miss`. Documented in the OpenAPI spec.
+- **Done — UI:** a public `/track` page (linked in the footer) — the authentic surface: enter
+  an order number, see status + destination city. No sign-in.
+  ([client/src/pages/TrackOrder.tsx](../client/src/pages/TrackOrder.tsx))
+- **Done — simulator:** `Enumerator` persona (`npm run simulate -- --enumerate`) walking
+  guessed `PF-XXXXXX` IDs → a burst of 404 `track-miss`, the odd seeded hit; shoppers also
+  track their own order after checkout.
+- **Fastly:** velocity of 404s / `track-miss` from one source → rate-limit or block.
+  **Demo it:** [DEMO-PLAYBOOK.md → A17](DEMO-PLAYBOOK.md).
 
 ---
 
@@ -274,7 +282,8 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 5. ~~**Promo codes** (P5)~~ ✅ shipped — code-guessing target + apply-at-checkout.
 6. ~~**Product reviews** (P6)~~ ✅ shipped — UGC injection surface + content-spam target.
 7. ~~**Search autocomplete** (P7)~~ ✅ shipped — highest-volume endpoint + velocity/rate-limit target.
-8. Fill in P8–P9 per the specific demo you're running (P8 order tracking is the next unbuilt one).
-9. Authenticity polish as time allows — good for the CDN cache story.
+8. ~~**Order tracking** (P8)~~ ✅ shipped — low-stakes enumeration/IDOR target (no PII).
+9. Fill in P9 per the specific demo you're running (P9 contact form is the last unbuilt one).
+10. Authenticity polish as time allows — good for the CDN cache story.
 
 Each of P2–P9 is independent; nothing blocks anything else.

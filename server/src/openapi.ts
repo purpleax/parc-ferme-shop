@@ -84,6 +84,12 @@ const reviewEventHeader = {
     schema: { type: 'string', enum: ['review-success', 'review-failure'] },
   },
 };
+const trackEventHeader = {
+  'X-Track-Event': {
+    description: 'Order-tracking lookup outcome for Fastly enumeration / 404-velocity rules',
+    schema: { type: 'string', enum: ['track-found', 'track-miss'] },
+  },
+};
 
 const productSchema = {
   type: 'object',
@@ -518,6 +524,37 @@ export const openapiSpec = {
         tags: ['Orders'], summary: 'Get one of my orders', security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { '200': { description: 'Order' }, '403': errorResponse('Not your order'), '404': errorResponse('Not found') },
+      },
+    },
+    '/api/track/{orderId}': {
+      get: {
+        tags: ['Orders'],
+        summary: 'Public order tracking (enumeration / IDOR demo target)',
+        description:
+          'Public, no auth. Returns status + destination city + placed date only — never any PII (no name, address, email, items or totals). Order IDs are short/guessable (PF-XXXXXX), so walking them is easy; that is the point — enumeration exposes nothing sensitive and shows the 404-velocity pattern for an edge rate-limit rule. Sets X-Track-Event (track-found|track-miss).',
+        parameters: [{ name: 'orderId', in: 'path', required: true, schema: { type: 'string', example: 'PF-1A7F2K' } }],
+        responses: {
+          '200': {
+            description: 'Order tracking status (X-Track-Event: track-found)',
+            headers: trackEventHeader,
+            ...json({
+              type: 'object',
+              properties: {
+                order: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                    status: { type: 'string' },
+                    destinationCity: { type: 'string' },
+                    placedAt: { type: 'string' },
+                  },
+                },
+              },
+            }),
+          },
+          '400': errorResponse('Malformed order number'),
+          '404': errorResponse('Unknown order number (X-Track-Event: track-miss)'),
+        },
       },
     },
     '/api/payments/intent': {

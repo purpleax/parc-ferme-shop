@@ -22,6 +22,7 @@ import adminRouter from './routes/admin.js';
 import miscRouter from './routes/misc.js';
 import giftcardsRouter from './routes/giftcards.js';
 import reviewsRouter from './routes/reviews.js';
+import trackingRouter from './routes/tracking.js';
 import checkoutRouter from './routes/checkout.js';
 import shadowRouter from './routes/shadow.js';
 
@@ -56,6 +57,7 @@ export function createApp() {
   app.use('/api/payments', paymentsRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/gift-cards', giftcardsRouter);
+  app.use('/api/track', trackingRouter);
   app.use('/api/checkout', checkoutRouter);
 
   // Honeypot + shadow surface — real routes deliberately absent from the

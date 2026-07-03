@@ -41,9 +41,11 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 - **P7 — Search autocomplete** — `GET /api/search/suggest` typeahead (highest-volume
   endpoint, no event header — velocity is the signal); debounced header dropdown;
   `--search` flood persona.
+- **P8 — Order tracking** — `GET /api/track/:orderId` public lookup (`X-Track-Event`);
+  status + destination city only, no PII; `/track` page; `--enumerate` persona.
 
-**Next up: P8 — order tracking** (`/track/:orderId`, public, enumeration/IDOR — no PII). Then
-P9 (contact form) per the roadmap. *Selling gift cards (P2 follow-up) still deferred.*
+**Next up: P9 — contact form** (free-text injection sink), the last roadmap item. Then
+authenticity polish. *Selling gift cards (P2 follow-up) still deferred.*
 
 ## Stack & architecture
 

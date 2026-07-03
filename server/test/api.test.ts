@@ -834,6 +834,39 @@ describe('promo codes (brute-force target)', () => {
   });
 });
 
+describe('order tracking (enumeration / IDOR target)', () => {
+  it('returns status + destination city for a known order, no PII', async () => {
+    const res = await request(app).get('/api/track/PF-1A7F2K');
+    expect(res.status).toBe(200);
+    expect(res.headers['x-track-event']).toBe('track-found');
+    expect(res.body.order).toMatchObject({ id: 'PF-1A7F2K', destinationCity: expect.any(String) });
+    expect(res.body.order).toHaveProperty('status');
+    // No PII must leak through this public endpoint.
+    const json = JSON.stringify(res.body);
+    for (const field of ['shipName', 'ship_name', 'line1', 'ship_line1', 'postal', 'email', 'items', 'total']) {
+      expect(json).not.toContain(field);
+    }
+  });
+
+  it('normalises lower-case ids', async () => {
+    const res = await request(app).get('/api/track/pf-1a7f2k');
+    expect(res.status).toBe(200);
+    expect(res.body.order.id).toBe('PF-1A7F2K');
+  });
+
+  it('404s with track-miss for an unknown order', async () => {
+    const res = await request(app).get('/api/track/PF-ZZZZZZ');
+    expect(res.status).toBe(404);
+    expect(res.headers['x-track-event']).toBe('track-miss');
+  });
+
+  it('400s on a malformed order number', async () => {
+    const res = await request(app).get('/api/track/not-an-order');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
 describe('search suggest (typeahead / velocity target)', () => {
   it('returns category + product suggestions for a term', async () => {
     const res = await request(app).get('/api/search/suggest?q=hel');

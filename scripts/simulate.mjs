@@ -30,6 +30,7 @@
  *   --promo          add a promo-code brute-force persona (promo-abuse demo)
  *   --reviews        add a review-spam / injection persona (WAF XSS/SQLi demo)
  *   --search         add a search-suggest flood persona (rate-limit / velocity demo)
+ *   --enumerate      add an order-ID enumeration persona (tracking IDOR / 404-velocity demo)
  *   --drop           add a drop-sniping bot persona (bot-management demo)
  *   --verbose        log every request line
  *   --quiet          suppress the periodic status line
@@ -63,6 +64,7 @@ const WITH_GIFTCARDING = has('giftcarding');
 const WITH_PROMO = has('promo');
 const WITH_REVIEWS = has('reviews');
 const WITH_SEARCH = has('search');
+const WITH_ENUMERATE = has('enumerate');
 const WITH_DROP = has('drop');
 const VERBOSE = has('verbose');
 const QUIET = has('quiet');
@@ -116,6 +118,11 @@ const SEEDED_GIFTCARDS = [
 ];
 const GC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const gcBlock = () => Array.from({ length: 4 }, () => pick(GC_ALPHABET.split(''))).join('');
+// Seeded order numbers so an enumeration run scores the occasional hit among the
+// 404s; the rest of the PF-XXXXXX space is unknown.
+const SEEDED_ORDER_IDS = ['PF-1A7F2K', 'PF-3C9D4M', 'PF-5E2G8P', 'PF-7H4J1R', 'PF-9K6L3T'];
+const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const orderIdGuess = () => 'PF-' + Array.from({ length: 6 }, () => pick(ID_ALPHABET.split(''))).join('');
 // A few seeded promo codes so a brute-force run produces the occasional success;
 // the rest of the guessed code space is unknown (→ 404).
 const SEEDED_PROMOS = ['PITSTOP10', 'DRS15', 'BOXBOX'];
@@ -184,6 +191,7 @@ const CANONICAL = [
   'POST /api/orders',
   'GET /api/orders',
   'GET /api/orders/:id',
+  'GET /api/track/:orderId',
   'POST /api/payments/intent',
   'POST /api/payments/:paymentId/confirm',
   'POST /api/newsletter',
@@ -442,6 +450,12 @@ class Shopper {
     await think();
     await call(this, 'GET', '/api/orders', 'GET /api/orders', { token: this.token });
     await call(this, 'GET', '/api/auth/me', 'GET /api/auth/me', { token: this.token });
+
+    // occasionally track the order via the public tracking page (no auth)
+    if (chance(0.4)) {
+      await think();
+      await call(this, 'GET', `/api/track/${orderId}`, 'GET /api/track/:orderId');
+    }
   }
 
   async maybeExtras() {
@@ -848,6 +862,33 @@ class SearchFlood {
   }
 }
 
+// ----------------------------- order-ID enumeration persona -----------------------------
+// Walks the public order-tracking endpoint with guessed PF-XXXXXX IDs — almost all
+// unknown (404 / track-miss), the odd real one hitting a seeded order (200 /
+// track-found). No PII is ever exposed (status + city only); the point is the
+// enumeration *pattern* — a burst of 404s from one source — for an edge
+// rate-limit / block rule. No auth needed.
+
+function trackGuess() {
+  if (chance(0.1)) return pick(SEEDED_ORDER_IDS); // occasional real hit
+  return orderIdGuess(); // almost always unknown → 404
+}
+
+class Enumerator {
+  constructor(id) {
+    this.name = `enumerator-${id}`;
+    this.token = null;
+  }
+
+  async session() {
+    const guesses = randInt(15, 30);
+    for (let i = 0; i < guesses; i++) {
+      await call(this, 'GET', `/api/track/${trackGuess()}`, 'GET /api/track/:orderId');
+      await sleep(randInt(20, 100)); // fast, bot-like
+    }
+  }
+}
+
 // ----------------------------- drop-sniping bot persona -----------------------------
 // Camps the live limited drop and floods add-to-cart to grab units before real
 // buyers — the traffic Fastly Bot Management challenges are meant to stop. This
@@ -995,7 +1036,7 @@ const health = await preflight();
 console.log(c.bold(`\nParc Fermé traffic simulator → ${BASE}`));
 console.log(
   c.dim(
-    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_REVIEWS ? ' + reviewspam' : ''}${WITH_SEARCH ? ' + searchflood' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
+    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_REVIEWS ? ' + reviewspam' : ''}${WITH_SEARCH ? ' + searchflood' : ''}${WITH_ENUMERATE ? ' + enumerator' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
       (LOOPS !== null ? `${LOOPS} session(s) each` : `${DURATION_MS / 1000}s`) +
       ` · think ${DELAY_MIN}-${DELAY_MAX}ms`
   )
@@ -1012,6 +1053,7 @@ if (WITH_GIFTCARDING) actors.push(new GiftcardBruteforce(1));
 if (WITH_PROMO) actors.push(new PromoBruteforce(1));
 if (WITH_REVIEWS) actors.push(new ReviewSpam(1));
 if (WITH_SEARCH) actors.push(new SearchFlood(1));
+if (WITH_ENUMERATE) actors.push(new Enumerator(1));
 if (WITH_DROP) actors.push(new DropBot(1));
 
 await Promise.all(actors.map((a) => runActor(a)));

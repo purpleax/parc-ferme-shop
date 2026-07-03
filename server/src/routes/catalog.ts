@@ -88,6 +88,49 @@ router.get('/products', (req, res) => {
   });
 });
 
+// Lightweight typeahead over the catalogue — the highest-volume endpoint by
+// design (fires per keystroke from the header search box), so it's the natural
+// home for edge rate-limiting / request-velocity detection. Read-only and
+// public, so it stays cacheable; there is no abuse "outcome" to report (the
+// signal is request *volume*), hence no X-<Domain>-Event header here.
+const suggestSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(10).default(6),
+});
+
+router.get('/search/suggest', (req, res) => {
+  const q = parse(suggestSchema, req.query);
+  const term = q.q ?? '';
+  // Typeahead only kicks in at 2+ chars; below that return an empty set (200).
+  if (term.length < 2) {
+    res.json({ query: term, suggestions: [] });
+    return;
+  }
+  const like = `%${term}%`;
+  const products = db
+    .prepare(
+      `${PRODUCT_SELECT} WHERE p.active = 1 AND p.drop_at IS NULL
+       AND (p.name LIKE :like OR p.sku LIKE :like)
+       ORDER BY p.featured DESC, p.rating_count DESC LIMIT :limit`
+    )
+    .all({ like, limit: q.limit }) as ProductRow[];
+  const categories = db
+    .prepare('SELECT slug, name FROM categories WHERE name LIKE ? ORDER BY name LIMIT 3')
+    .all(like) as { slug: string; name: string }[];
+
+  const suggestions = [
+    ...categories.map((c) => ({ type: 'category' as const, slug: c.slug, name: c.name })),
+    ...products.map((p) => ({
+      type: 'product' as const,
+      slug: p.slug,
+      name: p.name,
+      priceCents: p.price_cents,
+      image: imageUrl(p.image_seed),
+    })),
+  ];
+  res.json({ query: term, suggestions });
+});
+
 router.get('/products/featured', (_req, res) => {
   const rows = db
     .prepare(`${PRODUCT_SELECT} WHERE p.active = 1 AND p.drop_at IS NULL AND p.featured = 1 ORDER BY p.rating_count DESC LIMIT 8`)

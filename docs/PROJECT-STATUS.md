@@ -38,9 +38,12 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 - **P6 — Product reviews** — `GET/POST /api/products/:slug/reviews` UGC (`X-Review-Event`);
   reviews section on the product page (auth-gated form, React-escaped output); seeded
   in-character reviews; `--reviews` injection/spam persona.
+- **P7 — Search autocomplete** — `GET /api/search/suggest` typeahead (highest-volume
+  endpoint, no event header — velocity is the signal); debounced header dropdown;
+  `--search` flood persona.
 
-**Next up: P7 — search autocomplete** (`/search/suggest`, rate-limit / velocity). Then P8–P9
-(order-tracking, contact form) per the roadmap. *Selling gift cards (P2 follow-up) still deferred.*
+**Next up: P8 — order tracking** (`/track/:orderId`, public, enumeration/IDOR — no PII). Then
+P9 (contact form) per the roadmap. *Selling gift cards (P2 follow-up) still deferred.*
 
 ## Stack & architecture
 

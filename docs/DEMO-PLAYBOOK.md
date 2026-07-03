@@ -57,7 +57,7 @@ per demo.
 | A13 | Limited "drop" bot rush | ✅ | Bot Management | Challenge-gated add-to-cart on a limited drop + `--drop` sniping persona |
 | A14 | Promo-code brute-forcing | ✅ | Rate limiting / velocity | `X-Promo-Event` header + `--promo` persona guess codes at the validation endpoint |
 | A15 | Review spam / injection | ✅ | WAF (XSS/SQLi) + velocity | `X-Review-Event` header + `--reviews` persona post injection/spam to review free-text |
-| B6 | Search-autocomplete velocity | ⛔ planned | Rate limiting | Roadmap P7 |
+| A16 | Search-suggest flood | ✅ | Rate limiting / velocity | `GET /api/search/suggest` typeahead + `--search` persona floods the highest-volume endpoint |
 | B7 | Order-ID enumeration | ⛔ planned | NGWAF / rate limit | Roadmap P8 |
 | B8 | Contact-form injection | ⛔ planned | WAF | Roadmap P9 |
 
@@ -419,6 +419,32 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   query is parameterised — the stored `<script>` renders as inert text. The demo exercises the
   WAF without the store actually being exploitable.
 
+## A16 · Search-suggest flood (request velocity / rate limiting)
+
+- **Demonstrates:** the highest-volume endpoint under abuse — a typeahead that fires per
+  keystroke is the natural place to show edge rate-limiting and anomalous request-velocity
+  detection. A human debounces and pauses; a bot floods.
+- **Setup:** behind Fastly with a rate-limit / velocity rule on `GET /api/search/suggest`
+  per source IP. (Read-only + public, so it's also edge-cacheable — the rate limiter still
+  counts requests at the edge regardless of cache.)
+- **Run:**
+  ```bash
+  npm run simulate -- --search --duration 120
+  # or by hand:
+  curl -s "http://localhost:4000/api/search/suggest?q=hel" | jq '.suggestions[].name'
+  #   < 2 chars → empty set; otherwise up to `limit` (default 6) category + product hits
+  ```
+  The authentic surface is the **header search box** — type and watch the debounced (~180 ms)
+  dropdown. The `--search` persona skips the debounce and hammers the endpoint with random
+  fragments (mostly cache misses that reach origin).
+- **Show in Fastly:** requests/sec to `/api/search/suggest` and the rate-limit rule tripping
+  for the flooding source. Ask Claude: *"run `ngwaf_get_top_paths`"* /
+  *"run `fastly_get_realtime_stats`"*.
+- **Talk track:** *"This one endpoint sees more traffic than the rest of the store combined —
+  every keystroke. A real shopper generates a handful of debounced calls; the bot fires
+  hundreds a second with no pauses. The edge doesn't need an origin verdict here — the volume
+  itself is the signal, and the rate limiter caps it before it ever loads the origin."*
+
 ---
 
 # Part B — Roadmap demos (planned, not yet built)
@@ -435,12 +461,12 @@ the Fastly control it feeds. Sketch of the eventual demo for each:
 | ~~P4 · Limited drop~~ | ✅ shipped — see [A13](#a13--limited-drop-bot-rush-vs-the-challenge) | Bot Management challenge | `DropBot` |
 | ~~P5 · Promo codes~~ | ✅ shipped — see [A14](#a14--promo-code-brute-forcing-code-guessing) | Rate limiting / velocity | `PromoBruteforce` |
 | ~~P6 · Reviews (UGC)~~ | ✅ shipped — see [A15](#a15--review-spam--injection-ugc--waf-xsssqli) | WAF injection + content-spam | `ReviewSpam` |
-| **P7 · Search suggest** | Keystroke-rate autocomplete flood | Rate limiting / velocity | (extend shopper) |
+| ~~P7 · Search suggest~~ | ✅ shipped — see [A16](#a16--search-suggest-flood-request-velocity--rate-limiting) | Rate limiting / velocity | `SearchFlood` |
 | **P8 · Order tracking** | Sequential order-ID enumeration → 404 burst | NGWAF / rate limit | `Enumerator` |
 | **P9 · Contact form** | Injection payloads at free-text fields | WAF injection | `attacker` |
 
 **Suggested build order** (from the roadmap): P1 ✅ → P3 ✅ → P2 ✅ → P4 ✅ → P5 ✅ → P6 ✅ →
-P7 (next) → the rest per demo. When one ships, move its row up into Part A with the concrete commands.
+P7 ✅ → P8 (next) → P9. When one ships, move its row up into Part A with the concrete commands.
 
 ---
 
@@ -467,6 +493,7 @@ admin password comes from `ADMIN_PASSWORD` or is random-generated on first seed.
 | `--drop` | off | Add the drop-sniping bot persona (A13 / Bot Management demo) |
 | `--promo` | off | Add the promo-code brute-force persona (A14 / promo-abuse demo) |
 | `--reviews` | off | Add the review-spam / injection persona (A15 / WAF XSS-SQLi demo) |
+| `--search` | off | Add the search-suggest flood persona (A16 / rate-limit / velocity demo) |
 | `--verbose` / `--quiet` | off | Per-request lines / suppress status line |
 
 **Key env vars:** `RESET_TEST_DOMAIN` (A7), `VITE_FASTLY_CHALLENGE_FILE` (A4),

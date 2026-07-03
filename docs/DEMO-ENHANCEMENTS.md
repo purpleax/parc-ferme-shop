@@ -212,14 +212,22 @@ a realistic WAF injection surface beyond search.
 
 ---
 
-## Priority 7 — Search autocomplete (request-velocity / rate-limit)
+## Priority 7 — Search autocomplete (request-velocity / rate-limit)  ✅ SHIPPED
 
-- **Endpoint:** `GET /api/search/suggest?q=` over the existing search — cheap, and fires on
-  every keystroke, so it's naturally the highest-volume endpoint.
-- **UI:** debounced suggestions in the header search box (real users debounce; bots don't).
-- **Fastly:** rate-limiting and anomalous request-velocity detection have an obvious home.
+The store's highest-volume endpoint by design — the natural home for edge
+rate-limiting / anomalous request-velocity detection.
 
-**Effort:** S–M. **Risk:** low.
+- **Done — endpoint:** `GET /api/search/suggest?q=&limit=` over the catalogue — lightweight
+  typeahead returning matching categories + products (max `limit`, default 6). Queries under
+  2 chars return an empty set. Read-only + public, so it stays cacheable. No `X-<Domain>-Event`
+  header — the signal is request *volume*, not an outcome verdict (like the honeypot's marker).
+- **Done — UI:** debounced (~180 ms) suggestions dropdown in the header search box
+  ([client/src/components/Layout.tsx](../client/src/components/Layout.tsx)) — a real user
+  pauses between keystrokes; a bot that skips the debounce and floods is the tell.
+- **Done — simulator:** `SearchFlood` persona (`npm run simulate -- --search`) hammering the
+  endpoint with no debounce/think-time; shoppers also use the typeahead at human cadence.
+- **Fastly:** rate-limiting / anomalous request-velocity on `/api/search/suggest` per source.
+  **Demo it:** [DEMO-PLAYBOOK.md → A16](DEMO-PLAYBOOK.md).
 
 ---
 
@@ -265,7 +273,8 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 4. ~~**Limited drop** (P4)~~ ✅ shipped — the headline Bot Management showcase.
 5. ~~**Promo codes** (P5)~~ ✅ shipped — code-guessing target + apply-at-checkout.
 6. ~~**Product reviews** (P6)~~ ✅ shipped — UGC injection surface + content-spam target.
-7. Fill in P7–P9 per the specific demo you're running (P7 search autocomplete is the next unbuilt one).
-8. Authenticity polish as time allows — good for the CDN cache story.
+7. ~~**Search autocomplete** (P7)~~ ✅ shipped — highest-volume endpoint + velocity/rate-limit target.
+8. Fill in P8–P9 per the specific demo you're running (P8 order tracking is the next unbuilt one).
+9. Authenticity polish as time allows — good for the CDN cache story.
 
 Each of P2–P9 is independent; nothing blocks anything else.

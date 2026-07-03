@@ -29,6 +29,7 @@
  *   --giftcarding    add a gift-card brute-force persona (GC-VAL demo)
  *   --promo          add a promo-code brute-force persona (promo-abuse demo)
  *   --reviews        add a review-spam / injection persona (WAF XSS/SQLi demo)
+ *   --search         add a search-suggest flood persona (rate-limit / velocity demo)
  *   --drop           add a drop-sniping bot persona (bot-management demo)
  *   --verbose        log every request line
  *   --quiet          suppress the periodic status line
@@ -61,6 +62,7 @@ const WITH_CARDING = has('carding');
 const WITH_GIFTCARDING = has('giftcarding');
 const WITH_PROMO = has('promo');
 const WITH_REVIEWS = has('reviews');
+const WITH_SEARCH = has('search');
 const WITH_DROP = has('drop');
 const VERBOSE = has('verbose');
 const QUIET = has('quiet');
@@ -169,6 +171,7 @@ const CANONICAL = [
   'GET /api/products',
   'GET /api/products/featured',
   'GET /api/products/:slug',
+  'GET /api/search/suggest',
   'GET /api/products/:slug/reviews',
   'POST /api/products/:slug/reviews',
   'GET /api/images/products/:seed',
@@ -291,6 +294,16 @@ class Shopper {
       params.set('page', String(randInt(1, 2)));
       await call(this, 'GET', `/api/products?${params}`, 'GET /api/products');
       await think();
+    }
+
+    // A shopper occasionally uses the search typeahead — types a term a few
+    // characters at a time (debounced, ~human cadence), like the header box.
+    if (chance(0.5)) {
+      const term = pick(SEARCH_TERMS);
+      for (let n = 2; n <= term.length && n <= 5; n++) {
+        await call(this, 'GET', `/api/search/suggest?q=${term.slice(0, n)}`, 'GET /api/search/suggest');
+        await sleep(randInt(120, 280)); // human keystroke gaps
+      }
     }
 
     // A shopper occasionally checks a gift-card balance (a real store feature —
@@ -806,6 +819,35 @@ class ReviewSpam {
   }
 }
 
+// ----------------------------- search-suggest flood persona -----------------------------
+// Hammers the typeahead endpoint with no debounce and no think-time — the exact
+// opposite of a human, who pauses between keystrokes. Generates the request
+// velocity that an edge rate-limit / anomalous-velocity rule is meant to catch on
+// the store's highest-volume endpoint. No auth needed.
+
+const SEARCH_ALPHA = 'abcdefghijklmnopqrstuvwxyz';
+
+function searchTerm() {
+  if (chance(0.5)) return pick(SEARCH_TERMS); // real-looking terms (cache hits)
+  // random 2–4 char fragments → mostly cache misses, hammering the origin
+  return Array.from({ length: randInt(2, 4) }, () => pick(SEARCH_ALPHA.split(''))).join('');
+}
+
+class SearchFlood {
+  constructor(id) {
+    this.name = `searchflood-${id}`;
+    this.token = null;
+  }
+
+  async session() {
+    const hits = randInt(20, 40);
+    for (let i = 0; i < hits; i++) {
+      await call(this, 'GET', `/api/search/suggest?q=${searchTerm()}`, 'GET /api/search/suggest');
+      await sleep(randInt(10, 60)); // fast, bot-like — no keystroke pauses
+    }
+  }
+}
+
 // ----------------------------- drop-sniping bot persona -----------------------------
 // Camps the live limited drop and floods add-to-cart to grab units before real
 // buyers — the traffic Fastly Bot Management challenges are meant to stop. This
@@ -953,7 +995,7 @@ const health = await preflight();
 console.log(c.bold(`\nParc Fermé traffic simulator → ${BASE}`));
 console.log(
   c.dim(
-    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_REVIEWS ? ' + reviewspam' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
+    `  service=${health.service} db=${health.database} · ${USERS} shopper(s)${WITH_ADMIN ? ' + admin' : ''}${WITH_SCRAPER ? ' + scraper' : ''}${WITH_CARDING ? ' + carder' : ''}${WITH_GIFTCARDING ? ' + giftcarder' : ''}${WITH_PROMO ? ' + promobrute' : ''}${WITH_REVIEWS ? ' + reviewspam' : ''}${WITH_SEARCH ? ' + searchflood' : ''}${WITH_DROP ? ' + dropbot' : ''} · ` +
       (LOOPS !== null ? `${LOOPS} session(s) each` : `${DURATION_MS / 1000}s`) +
       ` · think ${DELAY_MIN}-${DELAY_MAX}ms`
   )
@@ -969,6 +1011,7 @@ if (WITH_CARDING) actors.push(new CardFlood(1));
 if (WITH_GIFTCARDING) actors.push(new GiftcardBruteforce(1));
 if (WITH_PROMO) actors.push(new PromoBruteforce(1));
 if (WITH_REVIEWS) actors.push(new ReviewSpam(1));
+if (WITH_SEARCH) actors.push(new SearchFlood(1));
 if (WITH_DROP) actors.push(new DropBot(1));
 
 await Promise.all(actors.map((a) => runActor(a)));

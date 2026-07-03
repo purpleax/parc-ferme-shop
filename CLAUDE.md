@@ -88,7 +88,9 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   bulk test scripts can generate success signals. Every auth
   response sets an **`X-Auth-Event`** header — `login|register|password-reset` ×
   `attempt|success|failure` — for Fastly NGWAF ATO templated rules), `catalog` (products/categories/search/filter/sort/
-  paginate; plus `GET /api/drops` — limited drops via the `drop_at`/`drop_per_customer`
+  paginate; plus `GET /api/search/suggest` — lightweight typeahead, the highest-volume
+  endpoint, for edge rate-limit / velocity demos (no event header — the signal is volume);
+  plus `GET /api/drops` — limited drops via the `drop_at`/`drop_per_customer`
   product columns, kept **out** of the general catalogue; not-live drops reject at
   add-to-cart and order, with a per-customer limit enforced at checkout), `reviews`
   (`GET /api/products/:slug/reviews` public list + summary; `POST` (auth) — UGC free-text,

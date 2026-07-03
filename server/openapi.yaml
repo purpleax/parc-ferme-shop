@@ -499,6 +499,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/search/suggest:
+    get:
+      tags:
+        - Catalog
+      summary: Search typeahead suggestions (highest-volume endpoint)
+      description: >-
+        Lightweight catalogue typeahead — fires per keystroke from the header search, so it is the natural target for
+        edge rate-limiting / request-velocity detection. Returns matching categories + products (max `limit`, default
+        6). Queries under 2 chars return an empty set. No outcome header — the signal is request volume, not a verdict.
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+          example: hel
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+            default: 6
+      responses:
+        '200':
+          description: Suggestions (categories first, then products)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  query:
+                    type: string
+                  suggestions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - category
+                            - product
+                        slug:
+                          type: string
+                        name:
+                          type: string
+                        priceCents:
+                          type: integer
+                        image:
+                          type: string
   /api/products/{slug}/reviews:
     get:
       tags:

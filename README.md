@@ -242,6 +242,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `GET /api/categories` | — | Categories with product counts |
 | `GET /api/products` | — | List/search/filter/sort/paginate products |
 | `GET /api/products/featured` | — | Homepage featured set |
+| `GET /api/search/suggest` | — | Typeahead suggestions (highest-volume / rate-limit target) |
 | `GET /api/drops` | — | Limited drops (upcoming + live) — bot-management target |
 | `GET /api/products/{slug}` | — | Product detail + related |
 | `GET /api/products/{slug}/reviews` | — | List product reviews + summary |
@@ -379,6 +380,7 @@ form (no semicolon) so it's exported to the process.
 | `--giftcarding` | off | Add a gift-card brute-force persona (GC-VAL demo) |
 | `--promo` | off | Add a promo-code brute-force persona (promo-abuse demo) |
 | `--reviews` | off | Add a review-spam / injection persona (WAF XSS/SQLi demo) |
+| `--search` | off | Add a search-suggest flood persona (rate-limit / velocity demo) |
 | `--drop` | off | Add a drop-sniping bot persona (bot-management demo) |
 | `--verbose` | off | Log every request line |
 | `--quiet` | off | Suppress the periodic status line |
@@ -395,6 +397,11 @@ The `--reviews` persona authenticates, then floods `POST /api/products/{slug}/re
 with a mix of XSS/SQLi payloads and spam copy in the free-text fields. The origin stores
 them (React escapes on render, queries are parameterised — the app isn't vulnerable);
 Fastly's WAF flags the injection strings and the posting velocity is the content-spam signal.
+
+The `--search` persona floods `GET /api/search/suggest` (the header typeahead) with no
+debounce — the opposite of a human who pauses between keystrokes — generating the request
+velocity an edge rate-limit / anomalous-velocity rule is meant to catch on the store's
+highest-volume endpoint.
 
 The `--carding` persona authenticates, stands up one pending order, then floods
 `POST /api/payments/{id}/confirm` with rotating card numbers — mostly declines and

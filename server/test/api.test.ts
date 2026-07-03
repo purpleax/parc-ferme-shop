@@ -834,6 +834,43 @@ describe('promo codes (brute-force target)', () => {
   });
 });
 
+describe('search suggest (typeahead / velocity target)', () => {
+  it('returns category + product suggestions for a term', async () => {
+    const res = await request(app).get('/api/search/suggest?q=hel');
+    expect(res.status).toBe(200);
+    expect(res.body.query).toBe('hel');
+    expect(Array.isArray(res.body.suggestions)).toBe(true);
+    expect(res.body.suggestions.length).toBeGreaterThan(0);
+    // categories are listed first, products carry a price + image
+    expect(res.body.suggestions.some((s: { type: string }) => s.type === 'category')).toBe(true);
+    const product = res.body.suggestions.find((s: { type: string }) => s.type === 'product');
+    expect(product).toHaveProperty('priceCents');
+    expect(product).toHaveProperty('image');
+  });
+
+  it('returns an empty set for queries under 2 chars', async () => {
+    const res = await request(app).get('/api/search/suggest?q=h');
+    expect(res.status).toBe(200);
+    expect(res.body.suggestions).toEqual([]);
+  });
+
+  it('returns an empty set for a missing query', async () => {
+    const res = await request(app).get('/api/search/suggest');
+    expect(res.status).toBe(200);
+    expect(res.body.suggestions).toEqual([]);
+  });
+
+  it('respects the limit and excludes drops', async () => {
+    const res = await request(app).get('/api/search/suggest?q=e&limit=3');
+    expect(res.status).toBe(200);
+    // q under 2 chars → empty; use a real 2-char term instead
+    const res2 = await request(app).get('/api/search/suggest?q=he&limit=2');
+    const products = res2.body.suggestions.filter((s: { type: string }) => s.type === 'product');
+    expect(products.length).toBeLessThanOrEqual(2);
+    expect(res2.body.suggestions.every((s: { name: string }) => !/drop/i.test(s.name))).toBe(true);
+  });
+});
+
 describe('product reviews (UGC / injection target)', () => {
   const slug = 'monaco-hairpin-fine-art-print';
 

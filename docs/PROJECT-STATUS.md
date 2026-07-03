@@ -1,7 +1,8 @@
 # Project status & handoff — Parc Fermé
 
-> Snapshot for picking the project up in a fresh session. Last updated at commit
-> `849796b`. For *how to work in the repo* see [`README.md`](../README.md); for the
+> Snapshot for picking the project up in a fresh session. Current state: the P1–P9
+> security-demo roadmap, the gift-card *selling* follow-up, and all authenticity polish
+> are shipped. For *how to work in the repo* see [`README.md`](../README.md); for the
 > demo roadmap + status see [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS.md); for the
 > bot-challenge details see [`FASTLY-BOT-MANAGEMENT.md`](FASTLY-BOT-MANAGEMENT.md).
 
@@ -13,7 +14,7 @@ caching, WAF, bot management, API discovery, rate limiting, logging, abuse
 scenarios. Nothing is real — no real products, payments or personal data.
 
 - **Repo:** https://github.com/purpleax/parc-ferme-shop (public), branch `main`.
-- **Current commit:** `849796b`. Working tree clean, local == origin.
+- Working tree clean, local == `origin/main`.
 - **Live demo deploy (user-managed, behind Fastly):** https://parcferme.fastlylab.com
 
 ## Where we are (demo roadmap)
@@ -22,7 +23,7 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 (roadmap) and [`DEMO-PLAYBOOK.md`](DEMO-PLAYBOOK.md) (how to run each). **Shipped so far:**
 
 - **Outcome headers** — every abuse-prone use case sets an `X-<Domain>-Event` response
-  header for Fastly rules (auth/payment/giftcard/promo/review/order/cart/newsletter). Full table:
+  header for Fastly rules (auth/payment/giftcard/promo/review/track/contact/order/cart/newsletter). Full table:
   [`OUTCOME-HEADERS.md`](OUTCOME-HEADERS.md).
 - **P1 — Honeypot + shadow APIs** — `GET /api/special-offers` (honeypot, `X-Trap`) +
   undocumented routes for API Discovery; `robots.txt` bait; scraper persona.
@@ -60,7 +61,7 @@ banner, recently-viewed/trending ticker, in-character empty states).
   dependency, not dev — needed in the Docker image). SQLite via the **built-in
   `node:sqlite`** module (no native build; requires Node ≥ 22.5). Zod validation,
   JWT auth (async bcrypt), `X-Request-Id` tracing, structured JSON request logging,
-  Swagger UI at `/api/docs`. ~35 REST endpoints (incl. drops, gift cards, and the
+  Swagger UI at `/api/docs`. ~44 REST endpoints across 37 paths (incl. drops, gift cards, and the
   deliberately-undocumented honeypot/shadow surface). Rate limiting is handled at the
   edge by Fastly, not in the app.
 - **Payments** are fully mocked (Luhn-checked test cards; card data discarded).
@@ -73,7 +74,7 @@ npm run setup          # install root + server + client deps
 npm run seed           # seed SQLite demo data
 npm run fetch-images   # (optional) download real F1 photos (Wikimedia); SVG fallback otherwise
 npm run dev            # API :4000, storefront :5173
-npm test               # 65 server (vitest+supertest) + 2 client tests  ← currently green
+npm test               # 96 server (vitest+supertest) + 2 client tests  ← currently green
 npm run typecheck
 npm run demo           # end-to-end API smoke script (correctness gate)
 npm run simulate       # multi-user traffic generator (API discovery/WAF demos)

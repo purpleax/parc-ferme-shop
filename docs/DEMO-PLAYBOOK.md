@@ -2,9 +2,9 @@
 
 How to actually *run* each demo this store supports: what it proves, the exact
 commands/clicks, what to show on the Fastly side, and the talk track. **Part A** is
-everything built and runnable today. **Part B** is the roadmap — how each planned
-feature will be demoed once built (design detail lives in
-[DEMO-ENHANCEMENTS.md](DEMO-ENHANCEMENTS.md)).
+every demo, all built and runnable today. **Part B** is now just a roadmap-to-demo
+mapping — every P1–P9 item has shipped and links to its Part A section (design detail
+lives in [DEMO-ENHANCEMENTS.md](DEMO-ENHANCEMENTS.md)).
 
 Companion docs: [README.md](../README.md) (setup, API, curl), [PROJECT-STATUS.md](PROJECT-STATUS.md)
 (current state), [FASTLY-BOT-MANAGEMENT.md](FASTLY-BOT-MANAGEMENT.md) (challenge/ACSD config),
@@ -43,7 +43,7 @@ per demo.
 | # | Demo | Built? | Fastly product | One-liner |
 |---|---|---|---|---|
 | A1 | CDN caching & cache-hit ratio | ✅ | CDN / caching | Catalogue + images cacheable; per-user responses `private, no-store` |
-| A2 | API Discovery | ✅ | API Discovery | Simulator exercises ~30 documented endpoints + undocumented shadow surface |
+| A2 | API Discovery | ✅ | API Discovery | Simulator exercises ~44 documented endpoints + undocumented shadow surface |
 | A3 | Honeypot bot signal | ✅ | NGWAF / Bot | `/api/special-offers` — no human ever hits it; `X-Trap` header |
 | A4 | Embedded client challenges | ✅ | Bot Management | Login/cart/checkout soft-gated behind a device challenge |
 | A5 | Advanced Client-Side Detection | ✅ | Bot Management | Passive headless detection sets a cookie → WAF signals |
@@ -99,7 +99,7 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   ```bash
   npm run simulate -- --users 6 --duration 180
   ```
-  The simulator drives ~30 documented endpoints (it prints a coverage report) **and** the
+  The simulator drives ~44 documented endpoints (it prints a coverage report) **and** the
   scraper persona hits the undocumented shadow surface (`/api/v1/orders`,
   `/api/internal/metrics`, `/api/debug/config`).
 - **Show in Fastly:** the discovered/inventoried API list, and specifically the *unknown*

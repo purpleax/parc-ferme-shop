@@ -121,7 +121,7 @@ Design decisions that matter for a security demo:
 
 - **Every meaningful frontend action is an API call** — browsing, search, cart,
   checkout, payment, admin CRUD. Nothing is faked client-side, so proxies, WAFs
-  and API-discovery tools see a realistic, varied traffic shape (~30 endpoints).
+  and API-discovery tools see a realistic, varied traffic shape (~44 endpoints).
 - **Request tracing:** every response carries `X-Request-Id` (honours an inbound
   `X-Request-Id` header, so CDN/WAF-injected IDs propagate; malformed values —
   anything beyond 64 chars of `[A-Za-z0-9_.-]` — are replaced with a fresh UUID
@@ -363,7 +363,7 @@ declines), order history, newsletter signups, and the complete admin surface
 It generates lifelike, varied traffic so that API-discovery, WAF, bot-management
 and observability tooling can see every endpoint in use, then prints an
 **endpoint coverage report** (request counts + status-code breakdown per route,
-and which of the 33 documented endpoints were exercised). Shoppers also
+and which of the 44 documented endpoints were exercised). Shoppers also
 occasionally exercise the password-reset flow, generating `X-Auth-Event:
 password-reset-*` traffic for the Fastly NGWAF ATO templated rules.
 
@@ -519,7 +519,7 @@ and the cacheable image endpoint are all served from that one origin.
 
 1. `node -v` → must be ≥ 22.5.
 2. `npm run setup && npm run seed` → ends with “✔ Seeded …” and the demo accounts.
-3. `npm test` → 65 server tests + 2 client tests pass.
+3. `npm test` → 96 server tests + 2 client tests pass.
 4. `npm run dev` → banner shows the API on :4000; open http://localhost:5173 —
    you should see the dark “OWN THE APEX” hero with animated speed streaks.
 5. `npm run demo` (in a second terminal) → ends with

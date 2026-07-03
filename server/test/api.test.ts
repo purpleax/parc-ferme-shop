@@ -744,6 +744,47 @@ describe('gift cards (carding target)', () => {
     expect(empty.status).toBe(400);
     expect(empty.body.error.code).toBe('GIFT_CARD_EMPTY');
   });
+
+  it('mints a new funded code on purchase and tags it giftcard-purchase-success', async () => {
+    const res = await request(app)
+      .post('/api/gift-cards/purchase')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ amountCents: 5000, card: { number: '4242424242424242', expMonth: 12, expYear: 2030, cvc: '123', name: 'Ava Chen' } });
+    expect(res.status).toBe(201);
+    expect(res.headers['x-giftcard-event']).toBe('giftcard-purchase-success');
+    expect(res.body.giftCard.balanceCents).toBe(5000);
+    const code = res.body.giftCard.code as string;
+    expect(code).toMatch(/^PF-GIFT-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    // The minted code is immediately usable at the balance-check endpoint.
+    const check = await request(app).post('/api/gift-cards/check').send({ code });
+    expect(check.status).toBe(200);
+    expect(check.body.balanceCents).toBe(5000);
+  });
+
+  it('requires auth to purchase', async () => {
+    const res = await request(app)
+      .post('/api/gift-cards/purchase')
+      .send({ amountCents: 5000, card: { number: '4242424242424242', expMonth: 12, expYear: 2030, cvc: '123', name: 'Ava Chen' } });
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a non-preset amount with 400 + purchase-failure', async () => {
+    const res = await request(app)
+      .post('/api/gift-cards/purchase')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ amountCents: 1234, card: { number: '4242424242424242', expMonth: 12, expYear: 2030, cvc: '123', name: 'Ava Chen' } });
+    expect(res.status).toBe(400);
+    expect(res.headers['x-giftcard-event']).toBe('giftcard-purchase-failure');
+  });
+
+  it('declines the test decline card with 402 + purchase-failure', async () => {
+    const res = await request(app)
+      .post('/api/gift-cards/purchase')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ amountCents: 5000, card: { number: '4000000000000002', expMonth: 12, expYear: 2030, cvc: '123', name: 'Ava Chen' } });
+    expect(res.status).toBe(402);
+    expect(res.headers['x-giftcard-event']).toBe('giftcard-purchase-failure');
+  });
 });
 
 describe('promo codes (brute-force target)', () => {

@@ -44,8 +44,16 @@ const paymentEventHeader = {
 // the outcome of a gift-card balance check.
 const giftcardEventHeader = {
   'X-Giftcard-Event': {
-    description: 'Gift-card check outcome signal consumed by Fastly NGWAF GC-VAL rules',
-    schema: { type: 'string', enum: ['giftcard-check-success', 'giftcard-check-failure'] },
+    description: 'Gift-card outcome signal (balance check + purchase) for Fastly NGWAF GC-VAL / fraud rules',
+    schema: {
+      type: 'string',
+      enum: [
+        'giftcard-check-success',
+        'giftcard-check-failure',
+        'giftcard-purchase-success',
+        'giftcard-purchase-failure',
+      ],
+    },
   },
 };
 
@@ -627,6 +635,47 @@ export const openapiSpec = {
           '400': errorResponse('Malformed code'),
           '404': errorResponse('Unknown gift card (X-Giftcard-Event: giftcard-check-failure)'),
           '409': errorResponse('Voided gift card (X-Giftcard-Event: giftcard-check-failure)'),
+        },
+      },
+    },
+    '/api/gift-cards/purchase': {
+      post: {
+        tags: ['Gift cards'],
+        summary: 'Buy a gift card — mints a new funded code (mock payment)',
+        description:
+          'Buys a gift card at a preset amount (2500/5000/10000/25000 cents) with a mock card (Luhn-checked; test cards decline; data discarded). On success mints a unique PF-GIFT-XXXX-XXXX code funded with the amount. Buying gift cards with stolen cards is a classic fraud pattern, so this sets X-Giftcard-Event (giftcard-purchase-success|failure).',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          ...json({
+            type: 'object',
+            required: ['amountCents', 'card'],
+            properties: {
+              amountCents: { type: 'integer', enum: [2500, 5000, 10000, 25000], example: 5000 },
+              recipientEmail: { type: 'string', example: 'friend@example.com' },
+              card: {
+                type: 'object',
+                required: ['number', 'expMonth', 'expYear', 'cvc', 'name'],
+                properties: {
+                  number: { type: 'string', example: '4242424242424242' },
+                  expMonth: { type: 'integer', example: 12 },
+                  expYear: { type: 'integer', example: 2030 },
+                  cvc: { type: 'string', example: '123' },
+                  name: { type: 'string', example: 'Ava Chen' },
+                },
+              },
+            },
+          }),
+        },
+        responses: {
+          '201': {
+            description: 'Gift card issued (X-Giftcard-Event: giftcard-purchase-success)',
+            headers: giftcardEventHeader,
+            ...json({ type: 'object', properties: { giftCard: { type: 'object', properties: { code: { type: 'string' }, balanceCents: { type: 'integer' } } } } }),
+          },
+          '400': errorResponse('Invalid amount or card (X-Giftcard-Event: giftcard-purchase-failure)'),
+          '401': errorResponse('Auth required'),
+          '402': errorResponse('Card declined (X-Giftcard-Event: giftcard-purchase-failure)'),
         },
       },
     },

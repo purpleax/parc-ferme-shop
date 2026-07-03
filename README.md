@@ -65,7 +65,8 @@ derive brand + last4, and **immediately discarded** — it is never stored or lo
 ### Test gift cards (mock)
 
 The last four digits encode the dollar balance. Check a balance at `/gift-cards`, or
-apply one at checkout (it's subtracted from the amount charged).
+apply one at checkout (it's subtracted from the amount charged). You can also **buy** a
+gift card on `/gift-cards` — a mock payment mints a new funded `PF-GIFT-XXXX-XXXX` code.
 
 | Code | Result |
 |---|---|
@@ -260,6 +261,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `POST /api/newsletter` | — | Subscribe (bot demo target — rate limited at the edge) |
 | `POST /api/contact` | — | Contact form (free-text WAF injection-sink demo target) |
 | `POST /api/gift-cards/check` | — | Check a gift-card balance (carding demo target) |
+| `POST /api/gift-cards/purchase` | JWT | Buy a gift card — mints a new funded code (mock payment) |
 | `POST /api/checkout/promo` | — | Validate a promo code (code-brute-forcing demo target) |
 | `GET /api/admin/stats` | admin | Dashboard metrics |
 | `GET/POST /api/admin/products` · `PUT/DELETE /api/admin/products/{id}` | admin | Product management (soft delete) |

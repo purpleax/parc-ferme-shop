@@ -27,9 +27,9 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 - **P1 — Honeypot + shadow APIs** — `GET /api/special-offers` (honeypot, `X-Trap`) +
   undocumented routes for API Discovery; `robots.txt` bait; scraper persona.
 - **P3 — Payment carding** — `X-Payment-Event` (CC-VAL); `--carding` persona.
-- **P2 — Gift cards** — balance check (`X-Giftcard-Event`, GC-VAL) + mock redemption at
-  checkout; documented test codes `PF-GIFT-…`; `--giftcarding` persona. *Selling gift
-  cards deferred.*
+- **P2 — Gift cards** — balance check (`X-Giftcard-Event`, GC-VAL) + redemption at
+  checkout + **selling** (`POST /api/gift-cards/purchase` mints a funded code,
+  `giftcard-purchase-*`); documented test codes `PF-GIFT-…`; `--giftcarding` persona.
 - **P4 — Limited drops** — `/drops` page + `GET /api/drops`, challenge-gated add-to-cart,
   per-customer limit; `--drop` sniping persona.
 - **P5 — Promo codes** — `POST /api/checkout/promo` validation (`X-Promo-Event`) + apply
@@ -46,8 +46,8 @@ Security-demo features are tracked in [`DEMO-ENHANCEMENTS.md`](DEMO-ENHANCEMENTS
 - **P9 — Contact form** — `POST /api/contact` free-text WAF injection sink (`X-Contact-Event`);
   stored parameterised, never rendered as HTML; `/contact` page; `--contact` persona.
 
-**🏁 The P1–P9 security-demo roadmap is complete.** Optional follow-ups only: the deferred
-gift-card *selling* flow (see P2) and authenticity polish (blog, race-calendar banner, etc.).
+**🏁 The P1–P9 security-demo roadmap is complete**, plus the gift-card *selling* follow-up.
+Remaining optional work: authenticity polish (blog, race-calendar banner, recently-viewed ticker).
 
 ## Stack & architecture
 

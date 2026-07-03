@@ -219,7 +219,7 @@ const confirmSchema = z.object({
   }),
 });
 
-function luhnValid(number: string): boolean {
+export function luhnValid(number: string): boolean {
   let sum = 0;
   let double = false;
   for (let i = number.length - 1; i >= 0; i--) {
@@ -234,8 +234,16 @@ function luhnValid(number: string): boolean {
   return sum % 10 === 0;
 }
 
-const cardBrand = (number: string) =>
+export const cardBrand = (number: string) =>
   number.startsWith('4') ? 'visa' : number.startsWith('5') ? 'mastercard' : number.startsWith('3') ? 'amex' : 'card';
+
+// Mock decline codes for the test cards, shared by payment confirm and gift-card
+// purchase. Returns null for an approved card.
+export function cardDeclineCode(number: string): string | null {
+  if (number === '4000000000000002') return 'card_declined';
+  if (number === '4000000000009995') return 'insufficient_funds';
+  return null;
+}
 
 // Origin-set signal for Fastly NGWAF card-testing (CC-VAL) templated rules,
 // mirroring the X-Auth-Event convention: `payment-attempt` when a payment is
@@ -336,9 +344,7 @@ paymentsRouter.post('/:paymentId/confirm', asyncHandler(async (req, res) => {
   // Simulate processor latency for realistic demo traffic.
   await new Promise((resolve) => setTimeout(resolve, 400));
 
-  const declineCode =
-    number === '4000000000000002' ? 'card_declined' :
-    number === '4000000000009995' ? 'insufficient_funds' : null;
+  const declineCode = cardDeclineCode(number);
 
   if (declineCode) {
     db.prepare("UPDATE payments SET status = 'declined', decline_code = ? WHERE id = ?").run(

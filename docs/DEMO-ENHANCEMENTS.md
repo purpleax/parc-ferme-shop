@@ -92,7 +92,7 @@ Fastly API Discovery flags them as unknown/undocumented.
 
 ---
 
-## Priority 2 — Gift cards (carding target)  ✅ SHIPPED (balance check + mock redemption) · selling deferred
+## Priority 2 — Gift cards (carding target)  ✅ SHIPPED (balance check + redemption + selling)
 
 Classic carding / balance-enumeration target, and Fastly NGWAF ships **templated** rules
 for it (`GC-VAL-ATTEMPT` / `GC-VAL-FAILURE` / `GC-VAL-SUCCESS`) — see the
@@ -120,8 +120,12 @@ for it (`GC-VAL-ATTEMPT` / `GC-VAL-FAILURE` / `GC-VAL-SUCCESS`) — see the
   (checkout summary + confirmation). Checkout has an "apply gift card" field
   ([client/src/pages/Checkout.tsx](../client/src/pages/Checkout.tsx)).
 
-**Still deferred (selling):** buying a gift card as a product (generate + fund a code on
-purchase). Separate flow, not needed for the carding or redemption demos.
+- **Done — selling:** `POST /api/gift-cards/purchase` (auth) buys a gift card at a preset
+  amount ($25/$50/$100/$250) with a mock card (Luhn-checked; the test cards decline; data
+  discarded) and **mints a new funded `PF-GIFT-XXXX-XXXX` code** — immediately usable at the
+  balance check and at checkout. Buying gift cards with stolen cards is a classic fraud
+  pattern, so it sets `X-Giftcard-Event: giftcard-purchase-success | giftcard-purchase-failure`.
+  UI is a "Buy a gift card" panel on the `/gift-cards` page.
 
 ---
 
@@ -283,7 +287,7 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 
 1. ~~**Honeypot + shadow APIs** (P1)~~ ✅ shipped — two Fastly capabilities for the least effort.
 2. ~~**Payment carding header** (P3)~~ ✅ shipped — one header + persona over existing flow; unlocks CC-VAL-*.
-3. ~~**Gift cards** (P2)~~ ✅ shipped (balance check / GC-VAL-* + mock redemption at checkout) — selling deferred.
+3. ~~**Gift cards** (P2)~~ ✅ shipped — balance check (GC-VAL-*) + redemption at checkout + selling.
 4. ~~**Limited drop** (P4)~~ ✅ shipped — the headline Bot Management showcase.
 5. ~~**Promo codes** (P5)~~ ✅ shipped — code-guessing target + apply-at-checkout.
 6. ~~**Product reviews** (P6)~~ ✅ shipped — UGC injection surface + content-spam target.
@@ -292,6 +296,6 @@ These raise the CDN cache-hit-ratio story too (static, cacheable content):
 9. ~~**Contact form** (P9)~~ ✅ shipped — free-text WAF injection sink + form spam.
 10. Authenticity polish as time allows — good for the CDN cache story.
 
-**🏁 The P1–P9 security-demo roadmap is complete.** Remaining optional work: the deferred
-gift-card *selling* flow (see P2) and the authenticity polish below. Each of P2–P9 was
-independent; nothing blocked anything else.
+**🏁 The P1–P9 security-demo roadmap is complete**, and the deferred gift-card *selling*
+flow (see P2) is now shipped too. Remaining optional work: the authenticity polish below.
+Each of P2–P9 was independent; nothing blocked anything else.

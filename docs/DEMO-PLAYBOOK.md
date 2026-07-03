@@ -331,7 +331,8 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   found by guessing."*
 - **Redemption:** a valid code can also be applied at checkout (mock) — the payment field
   subtracts the card's balance from the amount charged. It's an e-commerce nicety, not a
-  security signal; selling gift cards is still deferred (see [DEMO-ENHANCEMENTS P2](DEMO-ENHANCEMENTS.md)).
+  security signal. Selling gift cards is also shipped — `POST /api/gift-cards/purchase`
+  mints a new funded code (mock payment) from the "Buy a gift card" panel on `/gift-cards`.
 
 ## A13 · Limited "drop" (bot rush vs. the challenge)
 
@@ -506,7 +507,7 @@ each roadmap priority to its shipped demo:
 | Roadmap | Shipped demo | Fastly control | Simulator persona |
 |---|---|---|---|
 | ~~P1 · Honeypot + shadow APIs~~ | ✅ [A2](#a2--api-discovery) / [A3](#a3--honeypot-bot-signal) | API Discovery + NGWAF | `Scraper` |
-| ~~P2 · Gift cards~~ | ✅ [A12](#a12--gift-card-carding-balance-enumeration--gc-val-) (selling deferred) | NGWAF templated `GC-VAL-*` | `GiftcardBruteforce` |
+| ~~P2 · Gift cards~~ | ✅ [A12](#a12--gift-card-carding-balance-enumeration--gc-val-) (check + redemption + selling) | NGWAF templated `GC-VAL-*` + fraud | `GiftcardBruteforce` |
 | ~~P3 · Payment carding~~ | ✅ [A11](#a11--payment-carding-card-testing--cc-val-) | NGWAF templated `CC-VAL-*` | `CardFlood` |
 | ~~P4 · Limited drop~~ | ✅ [A13](#a13--limited-drop-bot-rush-vs-the-challenge) | Bot Management challenge | `DropBot` |
 | ~~P5 · Promo codes~~ | ✅ [A14](#a14--promo-code-brute-forcing-code-guessing) | Rate limiting / velocity | `PromoBruteforce` |
@@ -515,8 +516,9 @@ each roadmap priority to its shipped demo:
 | ~~P8 · Order tracking~~ | ✅ [A17](#a17--order-id-enumeration-idor--404-velocity) | Rate limiting / 404 velocity | `Enumerator` |
 | ~~P9 · Contact form~~ | ✅ [A18](#a18--contact-form-injection-ugc--waf-xsssqli) | WAF injection + form-spam | `ContactSpam` |
 
-**Optional follow-ups** (see [DEMO-ENHANCEMENTS.md](DEMO-ENHANCEMENTS.md)): the deferred
-gift-card *selling* flow, and the authenticity polish (blog, race-calendar banner, etc.).
+**Optional follow-ups** (see [DEMO-ENHANCEMENTS.md](DEMO-ENHANCEMENTS.md)): gift-card
+*selling* is now shipped (see [A12](#a12--gift-card-carding-balance-enumeration--gc-val-));
+the authenticity polish (blog, race-calendar banner, etc.) remains.
 
 ---
 

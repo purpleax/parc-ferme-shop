@@ -199,6 +199,7 @@ const CANONICAL = [
   'POST /api/newsletter',
   'POST /api/contact',
   'POST /api/gift-cards/check',
+  'POST /api/gift-cards/purchase',
   'POST /api/checkout/promo',
   'GET /api/drops',
   'GET /api/admin/stats',
@@ -487,6 +488,17 @@ class Shopper {
         body: { rating: randInt(3, 5), title: pick(['Recommended', 'Very happy', 'Grid-perfect', '']), body: pick(REVIEW_COPY) },
       });
     }
+    // Occasionally buy a gift card (a real store feature — mints a new funded code).
+    if (chance(0.12) && this.token) {
+      await call(this, 'POST', '/api/gift-cards/purchase', 'POST /api/gift-cards/purchase', {
+        token: this.token,
+        body: {
+          amountCents: pick([2500, 5000, 10000, 25000]),
+          card: { number: TEST_CARDS.ok, expMonth: 12, expYear: 2030, cvc: '123', name: 'Sim Shopper' },
+        },
+      });
+    }
+
     // Occasionally send a genuine contact message (a real store feature — and the
     // endpoint the contact-spam persona floods with injection payloads).
     if (chance(0.12)) {

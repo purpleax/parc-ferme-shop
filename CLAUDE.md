@@ -116,8 +116,10 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   (`POST /api/gift-cards/check` balance lookup — carding target; sets an
   **`X-Giftcard-Event`** `giftcard-check-success|failure` header for Fastly NGWAF
   GC-VAL rules; a valid code is also applyable at checkout — `payments/intent` takes an
-  optional `giftCardCode` and subtracts the balance from the charge, no decrement/ledger;
-  selling gift cards is a planned follow-up), `checkout`
+  optional `giftCardCode` and subtracts the balance from the charge, no decrement/ledger.
+  `POST /api/gift-cards/purchase` (auth) sells gift cards — mock card payment mints a new
+  funded `PF-GIFT-XXXX-XXXX` code; sets `X-Giftcard-Event` `giftcard-purchase-success|failure`
+  (buying gift cards with stolen cards is a fraud pattern)), `checkout`
   (`POST /api/checkout/promo` promo-code validation — code-brute-forcing target; sets an
   **`X-Promo-Event`** `promo-success|promo-failure` header for Fastly velocity rules; a
   valid code is applyable at checkout — `payments/intent` takes an optional `promoCode`

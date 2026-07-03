@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
-import { conflict, notFound } from '../errors.js';
-import { parse } from '../middleware.js';
+import { badRequest, conflict, notFound, paymentDeclined } from '../errors.js';
+import { parse, requireAuth } from '../middleware.js';
+import { cardDeclineCode, luhnValid } from './orders.js';
 import type { Response } from 'express';
 
 // Gift-card balance check — a classic carding / enumeration target. A valid code
@@ -50,6 +52,70 @@ router.post('/check', (req, res) => {
 
   giftcardEvent(res, 'giftcard-check-success');
   res.json({ valid: true, code: card.code, balanceCents: card.balance_cents });
+});
+
+// ---------- Selling gift cards ----------
+// Buying a gift card mints a brand-new funded code (mock payment: the card is
+// Luhn-checked, the test cards decline, and the data is discarded — no order,
+// no ledger). Buying gift cards with stolen cards is a classic fraud pattern, so
+// the purchase carries its own X-Giftcard-Event values (giftcard-purchase-*) for
+// Fastly rules, alongside the existing balance-check signals.
+const PRESET_AMOUNTS = [2500, 5000, 10000, 25000]; // $25 / $50 / $100 / $250
+
+const purchaseSchema = z.object({
+  amountCents: z.number().int().refine((n) => PRESET_AMOUNTS.includes(n), 'Choose a valid gift-card amount'),
+  recipientEmail: z.string().trim().toLowerCase().email().optional(),
+  card: z.object({
+    number: z
+      .string()
+      .transform((s) => s.replace(/[\s-]/g, ''))
+      .pipe(z.string().regex(/^\d{13,19}$/, 'Card number must be 13–19 digits')),
+    expMonth: z.number().int().min(1).max(12),
+    expYear: z.number().int().min(2000).max(2099),
+    cvc: z.string().regex(/^\d{3,4}$/, 'CVC must be 3–4 digits'),
+    name: z.string().trim().min(2).max(80),
+  }),
+});
+
+// PF-GIFT-XXXX-XXXX, avoiding the ambiguous chars the seeded codes also skip.
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newGiftCardCode(): string {
+  const block = () =>
+    Array.from({ length: 4 }, () => CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]).join('');
+  return `PF-GIFT-${block()}-${block()}`;
+}
+
+router.post('/purchase', requireAuth, (req, res) => {
+  try {
+    const body = parse(purchaseSchema, req.body);
+    const { number, expMonth, expYear } = body.card;
+
+    if (!luhnValid(number)) {
+      throw badRequest('Invalid card number', [{ field: 'card.number', message: 'Card number failed validation' }]);
+    }
+    const now = new Date();
+    if (expYear < now.getFullYear() || (expYear === now.getFullYear() && expMonth < now.getMonth() + 1)) {
+      throw badRequest('Card has expired', [{ field: 'card.expYear', message: 'Expiry date is in the past' }]);
+    }
+    const decline = cardDeclineCode(number);
+    if (decline) {
+      throw paymentDeclined(
+        decline,
+        decline === 'insufficient_funds' ? 'Your card has insufficient funds' : 'Your card was declined'
+      );
+    }
+
+    // Mint a unique funded code (retry on the rare collision).
+    let code = newGiftCardCode();
+    while (db.prepare('SELECT 1 FROM gift_cards WHERE code = ?').get(code)) code = newGiftCardCode();
+    db.prepare('INSERT INTO gift_cards (code, balance_cents, active) VALUES (?, ?, 1)').run(code, body.amountCents);
+
+    giftcardEvent(res, 'giftcard-purchase-success');
+    res.status(201).json({ giftCard: { code, balanceCents: body.amountCents } });
+  } catch (err) {
+    giftcardEvent(res, 'giftcard-purchase-failure');
+    throw err;
+  }
 });
 
 export default router;

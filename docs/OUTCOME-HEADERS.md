@@ -23,6 +23,7 @@ all), matching how the templated LOGIN/CC-VAL/GC-VAL signals work.
 | **Payment — start** | `POST /api/payments/intent` | `X-Payment-Event` | `payment-attempt` | 201·4xx |
 | **Payment — confirm** | `POST /api/payments/{id}/confirm` | `X-Payment-Event` | `payment-success` · `payment-failure` | 200 / 402·400 |
 | **Gift-card check** | `POST /api/gift-cards/check` | `X-Giftcard-Event` | `giftcard-check-success` · `giftcard-check-failure` | 200 / 404 |
+| **Gift-card purchase** | `POST /api/gift-cards/purchase` | `X-Giftcard-Event` | `giftcard-purchase-success` · `giftcard-purchase-failure` | 201 / 400·402 |
 | **Promo-code check** | `POST /api/checkout/promo` | `X-Promo-Event` | `promo-success` · `promo-failure` | 200 / 404·409 |
 | **Checkout / order** | `POST /api/orders` | `X-Order-Event` | `order-created` · `order-failed` | 201 / 400·404 |
 | **Add-to-cart** | `POST /api/cart/{cartId}/items` | `X-Cart-Event` | `add-success` · `add-failure` | 201 / 400·404 |
@@ -42,7 +43,7 @@ full abuse signal, not just one error class.
 |---|---|---|
 | `X-Auth-Event` | NGWAF **ATO** templated (`LOGINATTEMPT/SUCCESS/FAILURE`, registration, reset) | Credential stuffing, account takeover, reset abuse |
 | `X-Payment-Event` | NGWAF **CC-VAL** templated (`CC-VAL-ATTEMPT/FAILURE/SUCCESS`) | Card testing / carding |
-| `X-Giftcard-Event` | NGWAF **GC-VAL** templated (`GC-VAL-ATTEMPT/FAILURE/SUCCESS`) | Gift-card balance enumeration / carding |
+| `X-Giftcard-Event` | NGWAF **GC-VAL** templated + fraud rules | Balance enumeration / carding (check) · buying gift cards with stolen cards (purchase) |
 | `X-Promo-Event` | Custom signal / rate rule | Promo-code brute-forcing / guessing |
 | `X-Review-Event` | WAF (XSS/SQLi) + custom velocity rule | Injection probes + content spam in review free-text |
 | `X-Track-Event` | Custom rule (404 / miss velocity) | Order-ID enumeration / IDOR probing |

@@ -34,6 +34,23 @@ recorded in `server/public/products/sources.json`). The step is optional and
 re-runnable — any product without a photo automatically falls back to generated
 SVG artwork, so the store is fully functional without it.
 
+### Providing your own product images
+
+Photos are resolved from a product's `image_seed` (which equals the slugified product
+name): `imageUrl()` serves `server/public/products/<seed>.<ext>` for the first of
+`.jpg`, `.jpeg`, `.png`, or `.webp` that exists, otherwise the generated SVG. Images are
+committed to the repo (baked into the Docker image), so they persist across redeploys.
+
+To add or replace a photo:
+
+1. Save the image named by the product's **SKU** — e.g. `PF-HE-001.png` (SKUs are in
+   [`server/src/seed.ts`](server/src/seed.ts)). Any of the four formats above works.
+2. Find the product's slug from its name with the same rule the app uses —
+   lowercase, and every run of non-alphanumerics becomes a single `-`
+   (e.g. `1992 Monza Podium Replica Helmet` → `1992-monza-podium-replica-helmet`).
+3. Put the file at `server/public/products/<slug>.<ext>`, commit it, and redeploy.
+   For a brand-new product, add it to the `products` array in `seed.ts` too.
+
 Then open:
 
 | URL | What |

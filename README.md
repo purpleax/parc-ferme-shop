@@ -16,6 +16,11 @@ module (no native build step) · JWT auth · mock payments · OpenAPI/Swagger do
 
 **Requirement: Node.js 22.5 or newer** (`node -v` to check). Nothing else.
 
+> **Run every command in this README from the repo root** (`parc-ferme-shop/`) unless a
+> step says otherwise — the root `npm run …` scripts fan out to `server/` and `client/`
+> for you. Commands that hit the API (`npm run demo`, `npm run simulate`, `curl …`) need
+> the server running first (`npm run dev`).
+
 ```bash
 npm run setup         # installs root, server and client dependencies
 npm run seed          # creates server/data/store.db with demo data
@@ -340,10 +345,13 @@ Re-running the seed **resets everything** to this state — handy between demos.
 
 ## 5. Testing
 
+All from the repo root. `npm test` needs no running server (in-memory DB); `npm run demo`
+does — start one with `npm run dev` first.
+
 ```bash
-npm test                  # server API tests (31) + client smoke tests (2)
+npm test                  # server API tests (96) + client smoke tests (2)
 npm run test --prefix server   # just the API tests (in-memory DB, no setup needed)
-npm run demo              # live end-to-end script against a RUNNING server
+npm run demo              # live end-to-end script against a RUNNING server (npm run dev)
 ```
 
 The demo script walks the entire customer journey (browse → register/login →
@@ -366,6 +374,9 @@ and observability tooling can see every endpoint in use, then prints an
 and which of the 44 documented endpoints were exercised). Shoppers also
 occasionally exercise the password-reset flow, generating `X-Auth-Event:
 password-reset-*` traffic for the Fastly NGWAF ATO templated rules.
+
+Run from the repo root **with the API already running** (`npm run dev` in another terminal);
+by default it targets `http://localhost:4000`.
 
 ```bash
 npm run simulate                              # 3 shoppers + 1 admin, 60s
@@ -462,9 +473,13 @@ The flow is three plain JSON requests — trivial to replicate in any client:
 | 3a | `POST /api/auth/reset-password` `{token,password}` (real token) | `password-reset-success` |
 | 3b | `POST /api/auth/reset-password` `{token,password}` (bogus token) | `password-reset-failure` |
 
-A ready-to-run, stdlib-only reference (no `pip install`) is included:
+A ready-to-run, stdlib-only reference (no `pip install`) is included. Run it from the repo
+root against a running server — `--base http://localhost:4000` for local (`npm run dev`
+first), or a `--base https://…` deploy so the traffic traverses Fastly:
 
 ```bash
+# from the repo root, with the target server running:
+python3 scripts/reset_flood.py --base http://localhost:4000 --count 100 --fail-rate 0.2
 python3 scripts/reset_flood.py --base https://parcferme.fastlylab.com --count 100 --fail-rate 0.2
 ```
 

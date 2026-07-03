@@ -38,6 +38,30 @@ per demo.
 
 ---
 
+## Running the commands (read first)
+
+Every command in this playbook follows the same conventions, so individual demos don't
+repeat them:
+
+- **Working directory:** run **all** commands from the **repo root**
+  (`parc-ferme-shop/`) — `npm run …`, `node scripts/…` and `python3 scripts/…` all resolve
+  from there. (The one exception, noted where it appears, is running a single server test
+  with `cd server && npx vitest …`.)
+- **One-time setup:** `npm run setup` then `npm run seed` (both from the repo root).
+- **The API must be running first** for the simulator, `reset_flood.py` and every `curl`
+  example — they hit a live server. Start it from the repo root with **`npm run dev`** (API
+  on `:4000` + storefront on `:5173`) or **`npm run dev:api`** (API only). Leave it running
+  in one terminal and run the demo commands in another.
+- **Target host:** commands default to **`http://localhost:4000`**. To point at a deploy
+  behind Fastly instead, set **`API_URL=https://…`** for `npm run simulate` / `npm run demo`,
+  or pass **`--base https://…`** to `scripts/simulate.mjs` and `scripts/reset_flood.py`.
+- **Python:** `reset_flood.py` needs Python 3 (standard library only — no `pip install`).
+
+Prerequisites: **Node ≥ 22.5**. See [README.md](../README.md#quick-start-local-no-docker)
+for full setup.
+
+---
+
 ## Quick reference
 
 | # | Demo | Built? | Fastly product | One-liner |

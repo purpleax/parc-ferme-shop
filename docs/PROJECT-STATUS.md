@@ -69,6 +69,9 @@ banner, recently-viewed/trending ticker, in-character empty states).
 
 ## Run / verify
 
+All from the **repo root**. `npm run demo` / `npm run simulate` need the API running
+(`npm run dev` first); everything else is self-contained.
+
 ```bash
 npm run setup          # install root + server + client deps
 npm run seed           # seed SQLite demo data

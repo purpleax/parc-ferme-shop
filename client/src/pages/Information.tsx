@@ -1,14 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Counter, Magnetic, Marquee, Reveal, SpeedCanvas, TiltCard, useParallax } from '../components/fx';
-import { CHAMPIONS, type Champion } from '../data/champions';
-
-const CHAMPIONS_MARQUEE = [
-  'Farina', 'Fangio', 'Ascari', 'Hawthorn', 'Brabham', 'Hill', 'Clark',
-  'Surtees', 'Hulme', 'Stewart', 'Rindt', 'Fittipaldi', 'Lauda', 'Hunt',
-  'Andretti', 'Scheckter', 'Jones', 'Piquet', 'Rosberg', 'Prost', 'Senna',
-  'Mansell', 'Schumacher', 'Villeneuve', 'Häkkinen', 'Alonso', 'Räikkönen',
-  'Hamilton', 'Button', 'Vettel', 'Verstappen', 'Norris',
-];
+import { CHAMPIONS_MARQUEE } from '../data/champions';
 
 const ERAS = [
   {
@@ -152,82 +145,6 @@ const RECORDS = [
   { label: 'Oldest World Champion', holder: 'Giuseppe Farina', value: '44 yrs 55 days', note: 'Alfa Romeo, 1950' },
   { label: 'Most Starts', holder: 'Fernando Alonso', value: '433', note: 'Renault / McLaren / Ferrari / Alpine / Aston Martin — still racing' },
 ];
-
-function ChampionCard({ champion, delay }: { champion: Champion; delay: number }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <Reveal delay={delay}>
-      <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line/70 bg-panel transition hover:border-accent/40">
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          className="flex h-full flex-col text-left"
-        >
-          <div className="relative aspect-[4/5] overflow-hidden bg-graphite/60">
-            <img
-              src={`/api/images/champions/${champion.slug}.jpg`}
-              alt={champion.name}
-              loading="lazy"
-              className="h-full w-full object-cover object-top grayscale transition duration-500 group-hover:grayscale-0"
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (!img.src.endsWith('.svg')) img.src = `/api/images/champions/${champion.slug}.svg`;
-              }}
-            />
-            <span className="absolute top-3 right-3 rounded-full bg-carbon/80 px-2.5 py-1 text-[10px] font-bold tracking-widest text-snow uppercase backdrop-blur">
-              {champion.titles.length} {champion.titles.length === 1 ? 'title' : 'titles'}
-            </span>
-          </div>
-          <div className="flex flex-1 flex-col p-5">
-            <p className="text-[10px] font-semibold tracking-[0.25em] text-accent uppercase">
-              {champion.titles.join(' · ')}
-            </p>
-            <h3 className="font-display mt-1.5 text-lg leading-tight uppercase">{champion.name}</h3>
-            <p className="mt-0.5 text-[11px] text-muted">
-              {champion.flag} {champion.country} · {champion.born}
-              {champion.died ? `–${champion.died}` : ''}
-            </p>
-            <div className="mt-auto grid grid-cols-3 gap-2 border-t border-line/40 pt-4 text-center">
-              <div>
-                <p className="font-display text-base text-snow">{champion.titles.length}</p>
-                <p className="text-[9px] font-semibold tracking-[0.15em] text-muted uppercase">Titles</p>
-              </div>
-              <div>
-                <p className="font-display text-base text-snow">{champion.wins}</p>
-                <p className="text-[9px] font-semibold tracking-[0.15em] text-muted uppercase">Wins</p>
-              </div>
-              <div>
-                <p className="font-display text-base text-snow">{champion.poles}</p>
-                <p className="text-[9px] font-semibold tracking-[0.15em] text-muted uppercase">Poles</p>
-              </div>
-            </div>
-            <p className="mt-4 flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.2em] text-muted uppercase transition group-hover:text-accent">
-              {open ? 'Close biography' : 'Read biography'}
-              <svg
-                width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"
-                className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`} aria-hidden
-              >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </p>
-          </div>
-        </button>
-        {open && (
-          <div className="space-y-3 border-t border-line/40 px-5 pt-4 pb-5 text-[13px] leading-relaxed text-muted">
-            <p className="text-[10px] font-semibold tracking-[0.2em] text-accent uppercase">
-              Champion with {champion.titleTeams}
-            </p>
-            {champion.bio.map((paragraph, i) => (
-              <p key={i}>{paragraph}</p>
-            ))}
-          </div>
-        )}
-      </div>
-    </Reveal>
-  );
-}
 
 function ContactForm() {
   const [form, setForm] = useState({ name: '', email: '', message: '' });
@@ -412,30 +329,33 @@ export function Information() {
       {/* ── Champions marquee ── */}
       <Marquee items={CHAMPIONS_MARQUEE} />
 
-      {/* ── The champions ── */}
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+      {/* ── Champions cross-link ── */}
+      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
         <Reveal>
-          <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">02 — The champions</p>
-          <h2 className="font-display mt-3 text-3xl uppercase md:text-4xl">Every World Champion</h2>
-          <p className="mt-4 mb-12 max-w-2xl text-sm leading-relaxed text-muted">
-            Thirty-five drivers have won the Formula 1 World Drivers' Championship since 1950.
-            From Farina's inaugural crown to Norris's two-point epic, every one of them is here —
-            select a driver to read their full story. Career statistics for active drivers are
-            correct to July 2026.
-          </p>
+          <Link
+            to="/champions"
+            className="group flex flex-col justify-between gap-4 rounded-2xl border border-accent/30 bg-accent/5 p-8 transition hover:border-accent/60 sm:flex-row sm:items-center"
+          >
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">The roll of honour</p>
+              <h2 className="font-display mt-2 text-2xl uppercase md:text-3xl">Every World Champion, 1950 – present</h2>
+              <p className="mt-2 max-w-2xl text-sm text-muted">
+                All thirty-five title winners — headshots, records and a full biography for
+                each, from Farina's inaugural crown to Norris's two-point epic.
+              </p>
+            </div>
+            <span className="font-display shrink-0 text-sm tracking-widest text-accent uppercase transition group-hover:translate-x-1">
+              Meet the champions →
+            </span>
+          </Link>
         </Reveal>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {CHAMPIONS.map((champion, i) => (
-            <ChampionCard key={champion.slug} champion={champion} delay={(i % 4) * 60} />
-          ))}
-        </div>
       </section>
 
       {/* ── Circuits ── */}
       <section className="border-y border-line/60 bg-graphite/20">
         <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
           <Reveal>
-            <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">03 — The cathedrals</p>
+            <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">02 — The cathedrals</p>
             <h2 className="font-display mt-3 mb-12 text-3xl uppercase md:text-4xl">Circuits that made the myth</h2>
           </Reveal>
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -475,7 +395,7 @@ export function Information() {
         <div className="grid gap-16 lg:grid-cols-[2fr_1fr]">
           <div>
             <Reveal>
-              <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">04 — The deep archive</p>
+              <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">03 — The deep archive</p>
               <h2 className="font-display mt-3 mb-10 text-3xl uppercase md:text-4xl">The sport in full</h2>
             </Reveal>
 
@@ -610,7 +530,7 @@ export function Information() {
       <section className="border-t border-line/60 bg-graphite/20">
         <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
           <Reveal>
-            <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">05 — The numbers</p>
+            <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">04 — The numbers</p>
             <h2 className="font-display mt-3 mb-10 text-3xl uppercase md:text-4xl">Records that define the sport</h2>
           </Reveal>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -637,7 +557,7 @@ export function Information() {
         />
         <div className="relative mx-auto max-w-3xl px-4 py-24 sm:px-6">
           <Reveal>
-            <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">06 — Contact</p>
+            <p className="text-[11px] font-semibold tracking-[0.3em] text-accent uppercase">05 — Contact</p>
             <h2 className="font-display mt-3 mb-2 text-3xl uppercase md:text-4xl">Get in touch</h2>
             <p className="mb-10 text-sm text-muted">
               Enquiries about pieces, consignments, provenance, or anything else — drop us a message from the pit wall.

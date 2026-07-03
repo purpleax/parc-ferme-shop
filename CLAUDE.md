@@ -107,7 +107,7 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   deterministic generated SVG; also `/api/images/champions/<slug>.jpg` World Champion
   headshots from `server/public/champions/` (fetched by `npm run fetch-champions`,
   attribution in its `sources.json`) with an `<slug>.svg` initials-avatar fallback,
-  used by the client's F1 History page (`client/src/data/champions.ts` holds the 35
+  used by the client's Champions page at `/champions` (`client/src/data/champions.ts` holds the 35
   champion bios); all `Cache-Control: max-age=86400, immutable`), `cart`
   (add-to-cart sets **`X-Cart-Event`** `add-success|failure`), `orders` (orders + mock
   payments: Luhn check, derive brand/last4, **discard card**, decrement stock, clear cart;

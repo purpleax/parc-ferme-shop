@@ -4,6 +4,16 @@
 // sources.json) with a deterministic SVG avatar fallback. Career statistics
 // for active drivers are correct to July 2026.
 
+// Champion surnames for the scrolling marquee (Hill and Rosberg cover both
+// drivers of each name).
+export const CHAMPIONS_MARQUEE = [
+  'Farina', 'Fangio', 'Ascari', 'Hawthorn', 'Brabham', 'Hill', 'Clark',
+  'Surtees', 'Hulme', 'Stewart', 'Rindt', 'Fittipaldi', 'Lauda', 'Hunt',
+  'Andretti', 'Scheckter', 'Jones', 'Piquet', 'Rosberg', 'Prost', 'Senna',
+  'Mansell', 'Schumacher', 'Villeneuve', 'Häkkinen', 'Alonso', 'Räikkönen',
+  'Hamilton', 'Button', 'Vettel', 'Verstappen', 'Norris',
+];
+
 export interface Champion {
   slug: string;
   name: string;

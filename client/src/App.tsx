@@ -14,6 +14,7 @@ import { OrderConfirmation } from './pages/OrderConfirmation';
 import { AccountOrders } from './pages/AccountOrders';
 import { Login, Register, ForgotPassword, ResetPassword } from './pages/Auth';
 import { Information } from './pages/Information';
+import { Champions } from './pages/Champions';
 import { Drops } from './pages/Drops';
 import { GiftCards } from './pages/GiftCards';
 import { TrackOrder } from './pages/TrackOrder';
@@ -82,6 +83,7 @@ export default function App() {
                   }
                 />
                 <Route path="/information" element={<Information />} />
+                <Route path="/champions" element={<Champions />} />
                 <Route path="/gift-cards" element={<GiftCards />} />
                 <Route path="/track" element={<TrackOrder />} />
                 <Route path="/contact" element={<Contact />} />

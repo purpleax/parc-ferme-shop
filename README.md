@@ -180,7 +180,7 @@ Design decisions that matter for a security demo:
 - **Cacheable image endpoints:** `/api/images/products/{seed}.jpg` serves real
   product photography and `/api/images/products/{seed}.svg` generates deterministic
   fallback art; `/api/images/champions/{slug}.jpg` serves the World Champion
-  headshots used by the F1 History page (with an `{slug}.svg` generated-avatar
+  headshots used by the Champions page (with an `{slug}.svg` generated-avatar
   fallback) — all with `Cache-Control: public, max-age=86400, immutable`, ideal
   for demonstrating CDN cache hit ratios.
 - **Consistent error envelope:** `{ "error": { "code", "message", "details?",
@@ -632,10 +632,10 @@ roadmap is in **[docs/DEMO-ENHANCEMENTS.md](docs/DEMO-ENHANCEMENTS.md)**.
   `server/public/products/sources.json`; those images remain under their original
   licenses (various CC / public-domain terms) and are **not** covered by the MIT
   license above.
-- **World Champion headshots** in `server/public/champions/` (shown on the F1
-  History page) are downloaded from Wikimedia Commons by `npm run fetch-champions`,
+- **World Champion headshots** in `server/public/champions/` (shown on the
+  Champions page) are downloaded from Wikimedia Commons by `npm run fetch-champions`,
   with per-file source, author and license recorded in
   `server/public/champions/sources.json` — the same original-license terms apply.
 - "Parc Fermé" is a fictional brand; all products, prices and provenance are
-  invented for demonstration purposes. The F1 History page describes real drivers
-  and events for editorial context.
+  invented for demonstration purposes. The F1 History and Champions pages describe
+  real drivers and events for editorial context.

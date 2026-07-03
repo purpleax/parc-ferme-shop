@@ -156,6 +156,9 @@ function Navbar() {
             <NavLink to="/information" className={navLink}>
               F1 history
             </NavLink>
+            <NavLink to="/champions" className={navLink}>
+              Champions
+            </NavLink>
             <NavLink to="/journal" className={navLink}>
               Paddock Notes
             </NavLink>
@@ -234,6 +237,9 @@ function Navbar() {
             </Link>
             <Link to="/information" onClick={() => setMenuOpen(false)} className="text-sm">
               F1 history
+            </Link>
+            <Link to="/champions" onClick={() => setMenuOpen(false)} className="text-sm">
+              Champions
             </Link>
             <Link to="/journal" onClick={() => setMenuOpen(false)} className="text-sm">
               Paddock Notes
@@ -331,6 +337,7 @@ function Footer() {
             <li><Link className="transition hover:text-accent" to="/shop">The vault</Link></li>
             <li><Link className="transition hover:text-accent" to="/shop?sort=newest">New arrivals</Link></li>
             <li><Link className="transition hover:text-accent" to="/information">F1 history</Link></li>
+            <li><Link className="transition hover:text-accent" to="/champions">Champions</Link></li>
             <li><Link className="transition hover:text-accent" to="/journal">Paddock Notes</Link></li>
             <li><Link className="transition hover:text-accent" to="/gift-cards">Gift card balance</Link></li>
             <li><Link className="transition hover:text-accent" to="/track">Track your order</Link></li>

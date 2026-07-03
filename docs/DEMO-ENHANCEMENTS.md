@@ -275,8 +275,9 @@ Another realistic free-text WAF injection sink + form-spam target.
 
 These raise the CDN cache-hit-ratio story too (static, cacheable content):
 
-- **"Paddock Notes" blog** — a few in-character posts about the memorabilia. Cacheable at
-  the edge; makes the site feel inhabited rather than a skeleton.
+- ~~**"Paddock Notes" blog**~~ ✅ shipped — `GET /api/posts` + `/api/posts/:slug`, seeded
+  in-character posts, `/journal` list + `/journal/:slug` pages (nav-linked). Pure public,
+  cacheable content for the edge cache-hit story.
 - **Race-calendar banner** — "Next up: Monza · 3 days." Cheap, on-brand, cacheable.
 - **Recently-viewed / trending ticker** on the homepage.
 - **In-character loading / empty states** — "Formation lap…", "Your garage is empty."

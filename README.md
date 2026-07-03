@@ -241,6 +241,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `POST /api/auth/reset-password` | — | Reset password with a token |
 | `GET /api/auth/me` | JWT | Current user |
 | `GET /api/categories` | — | Categories with product counts |
+| `GET /api/posts` · `GET /api/posts/{slug}` | — | "Paddock Notes" blog (public, cacheable content) |
 | `GET /api/products` | — | List/search/filter/sort/paginate products |
 | `GET /api/products/featured` | — | Homepage featured set |
 | `GET /api/search/suggest` | — | Typeahead suggestions (highest-volume / rate-limit target) |
@@ -322,6 +323,7 @@ curl -sI http://localhost:4000/api/images/products/monaco-hairpin-fine-art-print
   general catalogue; the live one is capped at 1 per customer
 - 5 test gift cards + 5 test promo codes (see the tables above)
 - 10 in-character product reviews across several products
+- 4 "Paddock Notes" blog posts (cacheable editorial content)
 - 1 admin + 4 customers (credentials above)
 - 5 historical orders in various statuses, with payments — so order history,
   the admin dashboard and customer lifetime-spend are populated immediately

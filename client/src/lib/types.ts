@@ -32,6 +32,20 @@ export interface ReviewsResponse {
   summary: { count: number; average: number };
 }
 
+export interface PostSummary {
+  slug: string;
+  title: string;
+  excerpt: string;
+  author: string;
+  tag: string;
+  image: string | null;
+  publishedAt: string;
+}
+
+export interface Post extends PostSummary {
+  body: string;
+}
+
 export interface Category {
   id: number;
   slug: string;

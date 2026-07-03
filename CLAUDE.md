@@ -92,7 +92,9 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   endpoint, for edge rate-limit / velocity demos (no event header — the signal is volume);
   plus `GET /api/drops` — limited drops via the `drop_at`/`drop_per_customer`
   product columns, kept **out** of the general catalogue; not-live drops reject at
-  add-to-cart and order, with a per-customer limit enforced at checkout), `reviews`
+  add-to-cart and order, with a per-customer limit enforced at checkout), `posts`
+  (`GET /api/posts` + `GET /api/posts/:slug` — the "Paddock Notes" blog; pure public,
+  cacheable editorial content — no security signal, good for the CDN cache-hit story), `reviews`
   (`GET /api/products/:slug/reviews` public list + summary; `POST` (auth) — UGC free-text,
   a realistic WAF XSS/SQLi + content-spam target; sets **`X-Review-Event`**
   `review-success|failure`. Auth is checked **inside** the handler, not via `requireAuth`

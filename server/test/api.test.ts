@@ -875,6 +875,29 @@ describe('promo codes (brute-force target)', () => {
   });
 });
 
+describe('paddock notes (blog content)', () => {
+  it('lists seeded posts, newest first, with summaries', async () => {
+    const res = await request(app).get('/api/posts');
+    expect(res.status).toBe(200);
+    expect(res.body.items.length).toBeGreaterThan(0);
+    expect(res.body.items[0]).toMatchObject({ slug: expect.any(String), title: expect.any(String), excerpt: expect.any(String) });
+    // summaries omit the full body
+    expect(res.body.items[0].body).toBeUndefined();
+  });
+
+  it('returns a full post (with body) by slug', async () => {
+    const res = await request(app).get('/api/posts/race-worn-vs-race-issued');
+    expect(res.status).toBe(200);
+    expect(res.body.post.title).toContain('Race-worn');
+    expect(res.body.post.body.length).toBeGreaterThan(50);
+  });
+
+  it('404s for an unknown post', async () => {
+    const res = await request(app).get('/api/posts/no-such-post');
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('order tracking (enumeration / IDOR target)', () => {
   it('returns status + destination city for a known order, no PII', async () => {
     const res = await request(app).get('/api/track/PF-1A7F2K');

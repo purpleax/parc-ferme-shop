@@ -165,6 +165,7 @@ export const openapiSpec = {
     { name: 'Promotions' },
     { name: 'Reviews' },
     { name: 'Support' },
+    { name: 'Content' },
   ],
   components: {
     securitySchemes: {
@@ -708,6 +709,22 @@ export const openapiSpec = {
           '404': errorResponse('Unknown promo code (X-Promo-Event: promo-failure)'),
           '409': errorResponse('Expired promo code (X-Promo-Event: promo-failure)'),
         },
+      },
+    },
+    '/api/posts': {
+      get: {
+        tags: ['Content'],
+        summary: 'List "Paddock Notes" blog posts (public, cacheable)',
+        description: 'In-character editorial content — pure public, cacheable (good CDN cache-hit story). Newest first.',
+        responses: { '200': { description: 'Post summaries' } },
+      },
+    },
+    '/api/posts/{slug}': {
+      get: {
+        tags: ['Content'],
+        summary: 'Get one blog post (public, cacheable)',
+        parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Full post' }, '404': errorResponse('Post not found') },
       },
     },
     '/api/newsletter': {

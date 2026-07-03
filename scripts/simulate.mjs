@@ -177,6 +177,8 @@ const CANONICAL = [
   'POST /api/auth/reset-password',
   'GET /api/auth/me',
   'GET /api/categories',
+  'GET /api/posts',
+  'GET /api/posts/:slug',
   'GET /api/products',
   'GET /api/products/featured',
   'GET /api/products/:slug',
@@ -306,6 +308,17 @@ class Shopper {
       params.set('page', String(randInt(1, 2)));
       await call(this, 'GET', `/api/products?${params}`, 'GET /api/products');
       await think();
+    }
+
+    // A shopper occasionally reads the Paddock Notes blog (cacheable content —
+    // good for the CDN cache-hit story).
+    if (chance(0.3)) {
+      const list = await call(this, 'GET', '/api/posts', 'GET /api/posts');
+      const posts = list.json?.items ?? [];
+      if (posts.length) {
+        await think();
+        await call(this, 'GET', `/api/posts/${pick(posts).slug}`, 'GET /api/posts/:slug');
+      }
     }
 
     // A shopper occasionally uses the search typeahead — types a term a few

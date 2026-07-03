@@ -110,7 +110,7 @@ export function seedDatabase(db: Db) {
       DELETE FROM products; DELETE FROM categories;
       DELETE FROM users; DELETE FROM newsletter_subscribers;
       DELETE FROM gift_cards; DELETE FROM promo_codes; DELETE FROM reviews;
-      DELETE FROM contact_messages;
+      DELETE FROM contact_messages; DELETE FROM posts;
     `);
     try {
       db.exec('DELETE FROM sqlite_sequence');
@@ -292,6 +292,72 @@ export function seedDatabase(db: Db) {
   });
   seedReviews();
 
+  // "Paddock Notes" — in-character editorial posts. Pure cacheable content; each
+  // reuses an existing product/category photo seed for its hero image.
+  const insertPost = db.prepare(`
+    INSERT INTO posts (slug, title, excerpt, body, author, tag, image_seed, published_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', ?))
+  `);
+  const posts: { slug: string; title: string; excerpt: string; body: string; author: string; tag: string; imageSeed: string; ago: string }[] = [
+    {
+      slug: 'reading-the-paint-authenticating-a-signed-helmet',
+      title: 'Reading the paint: how we authenticate a signed helmet',
+      excerpt: 'Signatures fade and forgers improve. Here is the checklist our specialists run before a lid earns its certificate.',
+      author: 'Ava Chen',
+      tag: 'Authentication',
+      imageSeed: '1988-season-tribute-mini-helmet-1-2',
+      ago: '-24 days',
+      body: [
+        'Every helmet that comes through Parc Fermé gets the same treatment, whether it is a modern carbon shell or a hand-painted classic. Authentication is less about one dramatic reveal and more about a dozen small things all agreeing with each other.',
+        'We start with the paint. Period-correct liveries used specific pigments and layering; under raking light and UV, a genuine finish tells a consistent story about how it was built up. A signature sitting on top of a clear coat that did not exist in that era is an instant red flag.',
+        'Then the paperwork. Provenance is a chain, not a single letter — we want the who, the when and the how at every step, and we would rather turn a piece away than sell a gap in the story. Only when the paint, the hardware and the history all line up does a helmet get its certificate.',
+      ].join('\n\n'),
+    },
+    {
+      slug: 'race-worn-vs-race-issued',
+      title: 'Race-worn vs. race-issued: how to tell, and why it matters',
+      excerpt: 'The two phrases sound alike and price very differently. The difference is written into the piece itself.',
+      author: 'Noah Okafor',
+      tag: 'Collecting',
+      imageSeed: 'cat-race-worn',
+      ago: '-16 days',
+      body: [
+        '"Race-issued" means a team made it for competition. "Race-worn" means it actually saw a session. The gap between them is where a lot of collectors get caught out.',
+        'Genuine wear is specific. Nomex gloves take on grip-shaped abrasion; boots scuff on the inside edge from the pedal box; a suit carries sweat lines and the odd scorch. None of that is glamorous, and all of it is very hard to fake convincingly.',
+        'When we describe something as race-worn, we mean we can point to the wear and, ideally, the session. If a listing only says "issued", assume it never turned a wheel in anger — and price it accordingly.',
+      ].join('\n\n'),
+    },
+    {
+      slug: 'framing-the-five-second-stop',
+      title: 'Framing the five-second stop: our pit-board collection',
+      excerpt: 'The humble pit board is one of the most evocative objects in the sport. Here is how we mount and display them.',
+      author: 'Imani Walker',
+      tag: 'Behind the glass',
+      imageSeed: 'pit-board-final-lap-display',
+      ago: '-9 days',
+      body: [
+        'Before radio ruled the pit wall, the board was how a team talked to its driver: position, gap, laps left, and the one word every driver wanted to see — BOX.',
+        'We display boards face-on in a shadow box deep enough to keep the numbers proud of the glass, with a soft side-light so the hand-painted digits throw a little shadow. It turns a working tool into a piece that reads across a room.',
+        'A tip if you are mounting your own: never trim the board to fit a frame. The dings and tape residue are the provenance. Build the frame around the object, not the other way round.',
+      ].join('\n\n'),
+    },
+    {
+      slug: 'carbon-cut-and-mounted',
+      title: 'Carbon, cut and mounted: living with a front-wing endplate',
+      excerpt: 'A genuine aero part is a beautiful, awkward object. A few notes on displaying carbon fibre at home.',
+      author: 'Lucas Romero',
+      tag: 'Behind the glass',
+      imageSeed: 'carbon-front-wing-endplate-2019-spec',
+      ago: '-3 days',
+      body: [
+        'Carbon-fibre bodywork was designed to move air at 300 km/h, not to sit on a shelf, which is exactly what makes it such a striking thing to own. The weave catches light differently from every angle.',
+        'Keep it out of direct sun — UV yellows the lacquer over time — and mount it on a stand that supports the part along a structural edge, never a stressed corner. These pieces are stiff but not indestructible.',
+        'And resist the urge to over-clean. A microfibre cloth and patience is all you need; solvents can lift the clear coat and take the sheen with it.',
+      ].join('\n\n'),
+    },
+  ];
+  for (const p of posts) insertPost.run(p.slug, p.title, p.excerpt, p.body, p.author, p.tag, p.imageSeed, p.ago);
+
   return {
     categories: categories.length,
     products: products.length,
@@ -301,5 +367,6 @@ export function seedDatabase(db: Db) {
     giftCards: giftCards.length,
     promoCodes: promoCodes.length,
     reviews: reviews.length,
+    posts: posts.length,
   };
 }

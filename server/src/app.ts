@@ -22,6 +22,7 @@ import adminRouter from './routes/admin.js';
 import miscRouter from './routes/misc.js';
 import giftcardsRouter from './routes/giftcards.js';
 import reviewsRouter from './routes/reviews.js';
+import postsRouter from './routes/posts.js';
 import trackingRouter from './routes/tracking.js';
 import checkoutRouter from './routes/checkout.js';
 import shadowRouter from './routes/shadow.js';
@@ -52,6 +53,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api', catalogRouter);
   app.use('/api', reviewsRouter);
+  app.use('/api', postsRouter);
   app.use('/api/cart', cartRouter);
   app.use('/api/orders', ordersRouter);
   app.use('/api/payments', paymentsRouter);

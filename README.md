@@ -618,8 +618,8 @@ roadmap is in **[docs/DEMO-ENHANCEMENTS.md](docs/DEMO-ENHANCEMENTS.md)**.
 ## Attribution & license
 
 - **Code** is released under the MIT License (see [`LICENSE`](LICENSE)).
-- **Product photography** in `server/public/products/` is a mix of project-supplied
-  renders and photos downloaded from
+- **Product photography** in `server/public/products/` is project-supplied; the
+  category tiles and hero image are downloaded from
   [Wikimedia Commons](https://commons.wikimedia.org) by `npm run fetch-images`.
   Every Wikimedia file's source URL, author and license are recorded in
   `server/public/products/sources.json`; those images remain under their original

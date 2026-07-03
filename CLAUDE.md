@@ -189,9 +189,9 @@ Management" badge. Key facts that bite if missed:
   is baked at build time, so changing it needs `--build`.
 - Commit messages in this repo end with a `Co-Authored-By: Claude …` trailer; pushes go to
   `origin/main` (https://github.com/purpleax/parc-ferme-shop).
-- Product photos under `server/public/products/` are a mix of project-supplied renders
-  and third-party Wikimedia Commons images (various licenses — `sources.json` lists the
-  Wikimedia ones); code is MIT. `fetch-images` skips any seed that already has a photo
+- Images under `server/public/products/`: all 26 product photos are project-supplied
+  renders; the category tiles + hero image are third-party Wikimedia Commons (various
+  licenses — `sources.json` lists them); code is MIT. `fetch-images` skips any seed that already has a photo
   in any format, so it won't shadow a supplied `.png` with a downloaded `.jpg`.
 - **Adding / changing a product photo (the agreed workflow):** images are baked into the
   repo (committed → persist across redeploys), not uploaded at runtime. A product's photo is

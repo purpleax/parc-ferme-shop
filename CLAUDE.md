@@ -191,3 +191,13 @@ Management" badge. Key facts that bite if missed:
   `origin/main` (https://github.com/purpleax/parc-ferme-shop).
 - Product photos under `server/public/products/` are third-party (Wikimedia Commons,
   various licenses — see `sources.json`); code is MIT.
+- **Adding / changing a product photo (the agreed workflow):** images are baked into the
+  repo (committed → persist across redeploys), not uploaded at runtime. A product's photo is
+  resolved from its `image_seed` (= `slugify(name)`): `imageUrl()` serves
+  `server/public/products/<seed>.<ext>` for `.jpg/.jpeg/.png/.webp`, else the generated SVG.
+  To set one, the **user drops the image in a folder outside the repo, named by the product's
+  SKU** (e.g. `PF-HE-001.png`; any of the four formats) and gives the folder path. Then:
+  look the SKU up in `server/src/seed.ts` → take the product `name` → `slugify(name)` → copy
+  the file to `server/public/products/<slug>.<ext>`; verify it's a valid image; commit + push.
+  It goes live on the next redeploy (`docker compose down -v && up --build`). For a brand-new
+  product, also add it to the `products` array in `seed.ts`.

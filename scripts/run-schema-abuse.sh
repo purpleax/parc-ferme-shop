@@ -64,7 +64,10 @@ ${BOLD}Presets${RST}
 ${BOLD}Options${RST}
   --base URL      Target base URL (default \$API_URL, else the live site)
   --local         Shorthand for --base http://localhost:4000 (origin only, no edge)
-  --token JWT     Customer JWT for the authenticated surface
+  --login         Prompt for credentials and fetch the token, even if one is
+                  already available from --token / \$PF_TOKEN / .pf-token
+  --no-login      Never prompt; run unauthenticated
+  --token JWT     Customer JWT for the authenticated surface (skips the prompt)
   --admin-token JWT
   --dry-run       Print the command that would run, then exit
   -h, --help      This message
@@ -81,11 +84,18 @@ ${BOLD}Reading the result${RST}
   record and never reached validation — untested, not missed.
 
 ${BOLD}Authenticated endpoints${RST}
-  This is a plain HTTP client and cannot solve the Fastly client challenge, so it
-  cannot log in where Bot Management gates POST /api/auth/login. Log in through
-  the browser, copy the JWT out of localStorage, and either pass --token, set
-  PF_TOKEN, or drop it in .pf-token (gitignored) for this script to pick up.
-  Without it those endpoints are reported as untested rather than counted.
+  Without a token, roughly a third of the cases sit on authenticated endpoints
+  and report as UNTESTED (401) rather than being counted either way. The script
+  offers to log in for you: it prompts for an email and password, posts them to
+  /api/auth/login, and uses the returned JWT. Nothing is written to disk.
+
+  Token resolution order: --token, then \$PF_TOKEN, then .pf-token (gitignored),
+  then the interactive prompt. Use --login to force the prompt anyway, or
+  --no-login to run unauthenticated.
+
+  If POST /api/auth/login is blocked at the edge (an NGWAF rule on that path
+  returns the block page rather than a 401), log in through the browser instead
+  and copy the JWT out of localStorage.
 
   Target: ${BASE}
 USAGE
@@ -95,12 +105,16 @@ USAGE
 
 TOKEN_ARG=""
 ADMIN_TOKEN_ARG=""
+FORCE_LOGIN=0
+NO_LOGIN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help)      usage; exit 0 ;;
     --dry-run)      DRY_RUN=1; shift ;;
     --local)        BASE="http://localhost:4000"; shift ;;
     --base)         [ $# -ge 2 ] || die "--base needs a URL"; BASE="$2"; shift 2 ;;
+    --login)        FORCE_LOGIN=1; shift ;;
+    --no-login)     NO_LOGIN=1; shift ;;
     --token)        [ $# -ge 2 ] || die "--token needs a JWT"; TOKEN_ARG="$2"; shift 2 ;;
     --admin-token)  [ $# -ge 2 ] || die "--admin-token needs a JWT"; ADMIN_TOKEN_ARG="$2"; shift 2 ;;
     quick|contract|bulk|list|schema|structural|strict)
@@ -215,11 +229,93 @@ if [ -z "$TOKEN_ARG" ] && [ -f "$TOKEN_FILE" ]; then
   TOKEN_ARG="$(tr -d '[:space:]' < "$TOKEN_FILE")"
   [ -n "$TOKEN_ARG" ] && info "${DIM}Using the JWT from .pf-token${RST}"
 fi
-if [ -z "$TOKEN_ARG" ] && [ "$PRESET" != "list" ] && [ "$DRY_RUN" -eq 0 ]; then
-  printf '%s\n' "${DIM}  No JWT supplied — authenticated endpoints will report as UNTESTED.${RST}"
-  printf '%s\n' "${DIM}  To include them: log in at ${BASE}, copy the token from localStorage,${RST}"
-  printf '%s\n' "${DIM}  and save it to .pf-token (gitignored) or pass --token.${RST}"
-  printf '%s\n' ""
+# Post credentials to /api/auth/login and echo the JWT on success.
+# Prints nothing but the token on stdout so the caller can capture it; all
+# progress and error text goes to stderr.
+login_for_token () {
+  _email="$1"; _password="$2"
+
+  # Build the JSON with node rather than shell interpolation, so quotes,
+  # backslashes and '!' in a password cannot corrupt the body.
+  _body="$(EMAIL="$_email" PASSWORD="$_password" node -e \
+    'process.stdout.write(JSON.stringify({ email: process.env.EMAIL, password: process.env.PASSWORD }))')"
+
+  _resp="$(curl -sS --max-time 20 -X POST "${BASE}/api/auth/login" \
+    -H 'Content-Type: application/json' --data-binary "$_body" 2>/dev/null)" || {
+    printf '%s\n' "${RED}  x Could not reach ${BASE}/api/auth/login${RST}" >&2
+    return 1
+  }
+
+  _token="$(RESP="$_resp" node -e '
+    try {
+      const d = JSON.parse(process.env.RESP);
+      if (d && typeof d.token === "string") { process.stdout.write(d.token); process.exit(0); }
+      console.error((d && d.error && (d.error.message || d.error.code)) || "login failed");
+    } catch {
+      console.error("the endpoint did not return JSON — it was probably blocked at the edge");
+    }
+    process.exit(1);
+  ' 2>&1)" || {
+    printf '%s\n' "${RED}  x Login failed: ${_token}${RST}" >&2
+    return 1
+  }
+
+  printf '%s' "$_token"
+}
+
+# Resolve a token interactively when we have none and stdin is a terminal.
+if [ "$NO_LOGIN" -eq 0 ] && [ "$PRESET" != "list" ] && [ "$DRY_RUN" -eq 0 ]; then
+  if [ -z "$TOKEN_ARG" ] || [ "$FORCE_LOGIN" -eq 1 ]; then
+    if [ -t 0 ]; then
+      printf '%s\n' "${DIM}  Without a token, authenticated endpoints report as UNTESTED (401).${RST}"
+      printf '%s' "  Log in now to include them? [Y/n] "
+      read -r doLogin
+      case "$doLogin" in
+        n|N|no|NO) printf '%s\n' "${DIM}  Running unauthenticated.${RST}" ;;
+        *)
+          printf '%s' "  Email [ava@demo.dev]: "
+          read -r cEmail
+          [ -z "$cEmail" ] && cEmail="ava@demo.dev"
+          printf '%s' "  Password: "
+          read -rs cPass; printf '%s\n' ""
+          if [ -z "$cPass" ]; then
+            printf '%s\n' "${YEL}  ! No password entered — skipping login.${RST}"
+          elif newToken="$(login_for_token "$cEmail" "$cPass")" && [ -n "$newToken" ]; then
+            TOKEN_ARG="$newToken"
+            printf '%s\n' "${GRN}  Logged in as ${cEmail}.${RST}"
+          else
+            printf '%s\n' "${YEL}  ! Continuing without a customer token.${RST}"
+          fi
+
+          # The admin surface is a separate login, and on a hardened deploy the
+          # seeded demo password does not apply — so always ask rather than
+          # assuming the customer credentials cover it.
+          if [ -z "$ADMIN_TOKEN_ARG" ]; then
+            printf '%s' "  Also log in as admin, for the /api/admin cases? [y/N] "
+            read -r doAdmin
+            case "$doAdmin" in
+              y|Y|yes|YES)
+                printf '%s' "  Admin email [admin@parcferme.dev]: "
+                read -r aEmail
+                [ -z "$aEmail" ] && aEmail="admin@parcferme.dev"
+                printf '%s' "  Admin password: "
+                read -rs aPass; printf '%s\n' ""
+                if [ -n "$aPass" ] && adminToken="$(login_for_token "$aEmail" "$aPass")" && [ -n "$adminToken" ]; then
+                  ADMIN_TOKEN_ARG="$adminToken"
+                  printf '%s\n' "${GRN}  Logged in as ${aEmail}.${RST}"
+                else
+                  printf '%s\n' "${YEL}  ! Continuing without an admin token — /api/admin cases stay untested.${RST}"
+                fi ;;
+            esac
+          fi ;;
+      esac
+      printf '%s\n' ""
+    else
+      printf '%s\n' "${DIM}  No JWT and not a terminal — authenticated endpoints report as UNTESTED.${RST}"
+      printf '%s\n' "${DIM}  Pass --token, set \$PF_TOKEN, or use .pf-token (gitignored).${RST}"
+      printf '%s\n' ""
+    fi
+  fi
 fi
 
 [ -n "$TOKEN_ARG" ]       && FLAGS+=(--token "$TOKEN_ARG")

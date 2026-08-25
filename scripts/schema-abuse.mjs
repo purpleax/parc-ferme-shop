@@ -998,13 +998,24 @@ function report() {
     const authish = [...byEndpoint.entries()].filter(([, n]) => n > 0);
     console.log(c.bold(line));
     console.log(c.dim(`  ${untested} violations never reached validation (401 UNAUTHORIZED / 404 NOT_FOUND).`));
-    if (!ctx.customerToken || !ctx.adminToken) {
+    // Name the token that is actually missing — saying "no token" when one was
+    // supplied sends you looking for the wrong problem.
+    const missing = [];
+    if (!ctx.customerToken) missing.push('--token <jwt> (customer)');
+    if (!ctx.adminToken) missing.push('--admin-token <jwt> (admin)');
+    if (missing.length) {
+      const adminOnly = ctx.customerToken && !ctx.adminToken;
       console.log(
-        c.yellow('  → Most of these are authenticated endpoints and no token was obtained. Pass a real JWT with')
+        c.yellow(
+          adminOnly
+            ? '  → These are the /api/admin cases: a customer token was used, but no admin token.'
+            : '  → Most of these are authenticated endpoints reached without a token.'
+        )
       );
-      console.log(
-        c.yellow('    --token <jwt> (and --admin-token <jwt>) to test the authenticated surface properly.')
-      );
+      console.log(c.yellow(`    Supply ${missing.join(' and ')} to test that surface.`));
+      console.log(c.dim("    ./scripts/run-schema-abuse.sh --login prompts for credentials and fetches them."));
+    } else {
+      console.log(c.dim('  Both tokens were supplied — these died on a missing record (404), not on auth.'));
     }
     console.log(c.dim(`    Affected endpoints: ${authish.length}`));
   }

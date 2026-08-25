@@ -461,9 +461,16 @@ Shared options: `--base URL`, `--local` (shorthand for `http://localhost:4000`),
   you uploaded to the enforcement product.
 - **Edge detection.** If the target returns no `X-Served-By`, it warns that the
   traffic is not traversing Fastly, so the run can only report origin behaviour.
-- **The JWT.** `run-schema-abuse.sh` reads a browser token from `--token`,
-  `$PF_TOKEN`, or a gitignored `.pf-token` file, and masks it in `--dry-run`
-  output. Without one, authenticated endpoints report as untested.
+- **The JWT.** `run-schema-abuse.sh` offers to log in for you: it prompts for an
+  email and password, posts them to `/api/auth/login`, and uses the returned
+  token. The body is built with `node` rather than shell interpolation, so a
+  password containing `"`, `$`, `\` or `!` reaches the API intact. Nothing is
+  written to disk. It asks separately about the admin login, since on a hardened
+  deploy the seeded demo password does not apply there. Resolution order is
+  `--token`, `$PF_TOKEN`, `.pf-token` (gitignored), then the prompt — `--login`
+  forces the prompt, `--no-login` skips it, and the token is masked in
+  `--dry-run` output. Without a token roughly a third of the cases sit on
+  authenticated endpoints and report as untested.
 - **A one-line verdict** after each abuse run, so the headline survives scrollback.
 - **Bot-gate detection.** If auth requests come back 403/406, `run-simulate.sh`
   explains that Bot Management is gating login — the simulator never solves the
@@ -620,6 +627,8 @@ npm run schema-abuse -- --base http://localhost:4000   # origin only (no edge)
 | `--only` / `--skip` | — | Filter by violation class |
 | `--token JWT` | — | Customer JWT to use instead of logging in (`$PF_TOKEN`) |
 | `--admin-token JWT` | — | Admin JWT (`$PF_ADMIN_TOKEN`) |
+| `--login` | — | Prompt for credentials and fetch a token, even if one is available |
+| `--no-login` | — | Never prompt; run unauthenticated |
 | `--no-baseline` | off | Skip the conforming control requests |
 | `--no-generated` / `--no-curated` | off | Use only curated / only spec-derived cases |
 | `--list` | off | Print cases and exit |

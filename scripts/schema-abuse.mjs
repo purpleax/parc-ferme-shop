@@ -314,8 +314,15 @@ const cases = [];
 
 function addCase(cse) {
   const cls = cse.cls;
-  if (ONLY.length && !ONLY.includes(cls)) return;
-  if (SKIP.includes(cls)) return;
+  // The conforming control group is never filtered out: the gating heuristic
+  // needs a baseline per endpoint to tell a schema block from a blanket edge
+  // gate, so --only/--skip must not be able to remove it.
+  if (cls !== 'baseline') {
+    if (ONLY.length && !ONLY.includes(cls)) return;
+    if (SKIP.includes(cls)) return;
+  } else if (!WITH_BASELINE) {
+    return;
+  }
   cases.push({ id: `${cls}-${String(++seq).padStart(3, '0')}`, ...cse });
 }
 
@@ -366,7 +373,7 @@ function generateFromSpec() {
       const base = { method: M, pathTpl: tpl, template: `${M} ${tpl}`, auth, writes };
 
       // --- conforming control request (proves enforcement is not over-blocking)
-      if (WITH_BASELINE) {
+      {
         addCase({
           ...base,
           cls: 'baseline',

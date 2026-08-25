@@ -62,6 +62,23 @@ for full setup.
 
 ---
 
+
+**Easiest path — the launcher scripts.** Two wrappers front the two engines, default
+to the live deployment, preflight it, and log every run to `run-logs/`:
+
+```bash
+./scripts/run-simulate.sh          # menu: browse / attack / carding / velocity / waf / bots / soak
+./scripts/run-schema-abuse.sh      # menu: quick / bulk / list / schema / structural / strict
+```
+
+Name a preset to skip the menu (`./scripts/run-simulate.sh attack`), append any
+extra flags (they override the preset), or add `--dry-run` to see the command
+without sending anything. `--help` on either lists every preset and option. They
+also handle the admin-password quoting trap, stale-spec detection, the browser
+JWT, and warn when the target is not behind Fastly. Full detail in
+[README §5](../README.md).
+
+
 ## Quick reference
 
 | # | Demo | Built? | Fastly product | One-liner |

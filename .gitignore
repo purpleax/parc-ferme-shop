@@ -16,3 +16,9 @@ server/logs/
 
 # OS
 .DS_Store
+
+# launcher output (scripts/run-*.sh)
+run-logs/
+
+# browser JWT for scripts/run-schema-abuse.sh
+.pf-token

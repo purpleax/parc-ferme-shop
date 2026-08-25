@@ -402,6 +402,74 @@ cart → order → declined card → successful payment → order history) plus 
 flows and authz boundaries, printing each request's status and request id. It
 exits non-zero if anything responds unexpectedly — usable as a smoke gate.
 
+### Launcher scripts (the easy way to run both)
+
+Two wrappers sit in front of the simulator and the schema-abuse harness. They
+default to the **live deployment**, preflight it, tee every run to a timestamped
+log under `run-logs/` (gitignored), and expose presets instead of long flag
+strings. Run with no arguments for an interactive menu:
+
+```bash
+./scripts/run-simulate.sh            # menu → pick a traffic preset
+./scripts/run-schema-abuse.sh        # menu → pick a test preset
+```
+
+Or name a preset directly, with any extra harness flags appended — user flags are
+placed ahead of the preset's, so `--duration 15` really does override the preset:
+
+```bash
+./scripts/run-simulate.sh attack                     # every abuse persona
+./scripts/run-simulate.sh browse --users 12 --verbose
+./scripts/run-schema-abuse.sh quick                  # one pass, ~258 cases
+./scripts/run-schema-abuse.sh bulk                   # 20 passes
+./scripts/run-schema-abuse.sh list                   # print cases, send nothing
+./scripts/run-simulate.sh attack --dry-run           # show the command, run nothing
+```
+
+| `run-simulate.sh` preset | What it runs |
+|---|---|
+| `browse` | Shoppers + admin, 2 min — CDN caching, API discovery, clean baseline |
+| `attack` | Every abuse persona at once, 3 min — the full security demo |
+| `carding` | Payment + gift-card carding (CC-VAL / GC-VAL templated rules) |
+| `velocity` | Search flood, order-ID enumeration, promo brute-force |
+| `waf` | Review spam + contact-form injection (XSS / SQLi signals) |
+| `bots` | Drop-sniping bot + scraper against the client challenge |
+| `soak` | Low-rate 30-minute run for dashboards and cache-hit ratio |
+
+| `run-schema-abuse.sh` preset | What it runs |
+|---|---|
+| `quick` | One pass over every case (~258 requests) |
+| `bulk` | 20 passes — volume for dashboards and rate-based rules |
+| `list` | Print every case and the rule it breaks; sends nothing |
+| `schema` | Only schema-rule violations (enum, format, range, type, required) |
+| `structural` | Only undocumented paths/methods, bad `Content-Type`, malformed bodies |
+| `strict` | Only unknown-property / unknown-parameter cases |
+
+Shared options: `--base URL`, `--local` (shorthand for `http://localhost:4000`),
+`--dry-run`, `--help`.
+
+**What the wrappers handle for you:**
+
+- **The admin password quoting trap.** `run-simulate.sh` prompts with `read -rs`
+  and passes the password through the environment, so `!` never reaches the shell
+  and cannot trigger history expansion. Set `ADMIN_PASSWORD` beforehand to skip
+  the prompt; answer empty to run with `--no-admin`.
+- **Stale spec detection.** `run-schema-abuse.sh` refuses to run silently if
+  `server/src/openapi.ts` is newer than `server/openapi.json` — otherwise cases
+  would be derived from an out-of-date contract that no longer matches the spec
+  you uploaded to the enforcement product.
+- **Edge detection.** If the target returns no `X-Served-By`, it warns that the
+  traffic is not traversing Fastly, so the run can only report origin behaviour.
+- **The JWT.** `run-schema-abuse.sh` reads a browser token from `--token`,
+  `$PF_TOKEN`, or a gitignored `.pf-token` file, and masks it in `--dry-run`
+  output. Without one, authenticated endpoints report as untested.
+- **A one-line verdict** after each abuse run, so the headline survives scrollback.
+- **Bot-gate detection.** If auth requests come back 403/406, `run-simulate.sh`
+  explains that Bot Management is gating login — the simulator never solves the
+  client challenge, so the authenticated surface goes unexercised and coverage
+  looks artificially low. Allowlist the source IP for the demo window, or use
+  `--local`, to exercise it.
+
 ### Traffic simulator (for API discovery / WAF / bot demos)
 
 `npm run simulate` spins up **multiple concurrent virtual users** — shoppers plus

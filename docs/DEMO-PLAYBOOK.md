@@ -84,6 +84,7 @@ for full setup.
 | A16 | Search-suggest flood | ✅ | Rate limiting / velocity | `GET /api/search/suggest` typeahead + `--search` persona floods the highest-volume endpoint |
 | A17 | Order-ID enumeration | ✅ | Rate limiting / 404 velocity | `X-Track-Event` header + `--enumerate` persona walks guessed `PF-XXXXXX` IDs (no PII) |
 | A18 | Contact-form injection | ✅ | WAF (XSS/SQLi) + spam velocity | `X-Contact-Event` header + `--contact` persona post injection/spam to the contact form |
+| A19 | API schema enforcement | ✅ | API protection / schema validation | `npm run schema-abuse` fires spec-violating requests and scores who rejected them — edge vs origin |
 
 ---
 
@@ -533,6 +534,61 @@ Each demo: **Demonstrates · Setup · Run · Show in Fastly · Expected / talk t
   volume flags the spam."*
 - **Not vulnerable by design:** parameterised insert, no HTML rendering — the stored payload
   is inert.
+
+---
+
+
+## A19 · API schema enforcement (contract violations at the edge)
+
+**Demonstrates** — that an API-protection product loaded with the OpenAPI spec
+rejects requests that break the contract *before* they reach the origin, and does
+not over-block conforming traffic.
+
+**Setup** — upload `server/openapi.json` to the enforcement product. Note it
+declares `servers: [{ url: "/" }]`; a relative server URL has no host, so a tool
+ingesting the document as a file needs a `default_server` supplied at upload time
+(or an absolute URL in the spec) — otherwise it rejects the upload outright.
+
+**Run** (from the repo root, against the live edge):
+
+```bash
+npm run schema-abuse                       # one pass, ~258 cases
+npm run schema-abuse -- --repeat 20        # bulk
+npm run schema-abuse -- --json out.json    # machine-readable, for log correlation
+```
+
+Cases are half **spec-derived** (parsed at runtime: required properties omitted,
+types swapped, enums broken, min/max busted, maxLength overflowed, uuid/email
+formats corrupted) and half **curated structural** (undocumented paths,
+undocumented methods, `Content-Type` mismatches, malformed and oversized bodies).
+Run `npm run schema-abuse -- --list` to see every case and the exact rule it breaks.
+
+**Show in Fastly** — the blocked requests in NGWAF events / API protection
+signals, keyed to the request IDs in `out.json`.
+
+**Expected / talk track** — the harness scores each response by *who answered it*,
+because the origin validates with Zod too and a bare 4xx proves nothing:
+
+- `edge-blocked` — enforcement worked, origin never saw the request.
+- `edge-gated` — blocked, but the **conforming control request** to that endpoint
+  was blocked too, so it is a blanket gate (bot management / ATO), not a schema
+  rule. Reported separately rather than claimed as a win.
+- `origin-validation` — the edge missed it and Zod caught it. This is the
+  interesting failure: the origin was reached by a request that should not have
+  been.
+- `origin-unrelated` — 401/404, never reached validation. Untested, not missed.
+- `origin-accepted` — nothing caught it.
+
+Every operation also gets a **conforming control request**, so over-blocking
+surfaces as a false positive instead of inflating the score.
+
+Two caveats worth saying out loud during the demo. The spec never sets
+`additionalProperties: false`, so unknown-property cases only fail in strict mode
+and are scored apart. And the harness is a Node HTTP client that never solves the
+client challenge, so where Bot Management gates `POST /api/auth/login` everything
+there returns 406 — pass `--token <jwt>` from a browser session to reach the
+authenticated surface.
+
 
 ---
 

@@ -16,7 +16,8 @@
     "fetch-champions": "node scripts/fetch-champions.mjs",
     "demo": "node scripts/demo.mjs",
     "spec": "npm run spec --prefix server",
-    "simulate": "node scripts/simulate.mjs"
+    "simulate": "node scripts/simulate.mjs",
+    "schema-abuse": "node scripts/schema-abuse.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

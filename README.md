@@ -497,6 +497,84 @@ Ctrl-C stops early and still prints the coverage report. **Heads-up:** the API d
 no rate limiting of its own — that's handled at the edge by Fastly, so sustained
 high-volume runs from one IP may be throttled or blocked there.
 
+### API schema-enforcement harness (for API protection demos)
+
+`npm run schema-abuse` fires requests that deliberately **violate the OpenAPI
+contract**, to prove an edge API-schema-enforcement product actually catches them.
+Upload `server/openapi.json` to the enforcement tool first, then run this against
+the deployed edge.
+
+Cases are generated two ways. The spec is **parsed at runtime** and every
+operation mutated — required properties omitted, types swapped, enums broken,
+`minimum`/`maximum` busted, `maxLength` overflowed, uuid/email formats corrupted,
+unknown properties and query parameters injected — so it stays in sync whenever
+`openapi.ts` changes (re-run `npm run spec` first). On top of that sit **curated
+structural violations** a schema cannot describe: undocumented paths, undocumented
+methods on documented paths, `Content-Type` mismatches, and malformed or oversized
+bodies.
+
+**Why a status code alone proves nothing:** the origin already validates
+everything with Zod, so a violation that slips past the edge *still* comes back
+4xx. Every response is therefore classified by **who answered it**. The origin
+stamps `X-Request-Id`, and — because `cors()` runs before `express.json()` — also
+`Access-Control-Expose-Headers`, which is what identifies origin responses to
+malformed bodies that fail in the body parser before `requestId` ever runs. Fastly
+synthetic responses carry neither.
+
+| Verdict | Meaning |
+|---|---|
+| `edge-blocked` | Enforcement worked — the edge answered, origin never saw it |
+| `edge-gated` | Blocked, but the **conforming** control request to that endpoint was blocked too → a blanket gate (bot management / ATO / WAF), inconclusive for schema rules |
+| `origin-validation` | Edge **missed** it; Zod caught it at the origin |
+| `origin-unrelated` | 401/404 — died on auth or a missing record, **never reached validation** (untested, not missed) |
+| `origin-accepted` | 2xx — nothing caught it, and data may have been written |
+
+Each run also sends a **conforming control request per operation**, so
+over-blocking shows up as a false positive rather than passing for success.
+
+```bash
+npm run schema-abuse                        # one pass over every case
+npm run schema-abuse -- --repeat 20         # bulk: 20 passes
+npm run schema-abuse -- --list              # print the case list, send nothing
+npm run schema-abuse -- --only enum,range   # just those violation classes
+npm run schema-abuse -- --json out.json     # machine-readable results
+npm run schema-abuse -- --base http://localhost:4000   # origin only (no edge)
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--base URL` | `$API_URL` or the live site | Target base URL |
+| `--spec PATH\|URL` | `server/openapi.json` | Spec to derive cases from |
+| `--repeat N` | 1 | Run the whole case set N times (bulk) |
+| `--concurrency N` | 4 | Requests in flight |
+| `--delay MS` | 0 | Pause between requests per worker |
+| `--only` / `--skip` | — | Filter by violation class |
+| `--token JWT` | — | Customer JWT to use instead of logging in (`$PF_TOKEN`) |
+| `--admin-token JWT` | — | Admin JWT (`$PF_ADMIN_TOKEN`) |
+| `--no-baseline` | off | Skip the conforming control requests |
+| `--no-generated` / `--no-curated` | off | Use only curated / only spec-derived cases |
+| `--list` | off | Print cases and exit |
+| `--json PATH` | — | Write full per-request results as JSON |
+| `--verbose` | off | Log every request |
+
+**Two things that will otherwise mislead you:**
+
+1. **The spec never sets `additionalProperties: false`** (it is absent from
+   `openapi.ts` entirely), so unknown-property and unknown-parameter cases only
+   fail in a validator's **strict mode**. They are scored separately and excluded
+   from the headline figure — a pass there is a configuration choice, not a gap.
+2. **This is a plain Node HTTP client, so it never solves the Fastly client
+   challenge.** Where Bot Management gates `POST /api/auth/login`, every request
+   there returns 406 including the conforming one — which is exactly why the
+   control group exists, and why those results are reported as `edge-gated`. To
+   test the authenticated surface, log in through the browser, copy the JWT from
+   `localStorage`, and pass it with `--token`; otherwise those endpoints report as
+   untested rather than being counted either way.
+
+**Heads-up:** this runs the full surface including writes. If the edge misses a
+write violation and the origin accepts it, the demo store gains junk rows —
+`npm run seed` resets it.
+
 ### Password-reset success traffic (for the WAF dashboard)
 
 `simulate.mjs` generates `password-reset-attempt` and `password-reset-failure`

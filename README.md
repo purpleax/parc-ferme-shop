@@ -443,6 +443,7 @@ placed ahead of the preset's, so `--duration 15` really does override the preset
 | `list` | Print every case and the rule it breaks; sends nothing |
 | `schema` | Only schema-rule violations (enum, format, range, type, required) |
 | `structural` | Only undocumented paths/methods, bad `Content-Type`, malformed bodies |
+| `contract` | Every case except unparseable bodies — use when WAF JSON signals mask the validator |
 | `strict` | Only unknown-property / unknown-parameter cases |
 
 Shared options: `--base URL`, `--local` (shorthand for `http://localhost:4000`),
@@ -625,7 +626,31 @@ npm run schema-abuse -- --base http://localhost:4000   # origin only (no edge)
 | `--json PATH` | — | Write full per-request results as JSON |
 | `--verbose` | off | Log every request |
 
-**Two things that will otherwise mislead you:**
+**When the WAF answers first.** A WAF's generic parser signals — *"input is not
+JSON at offset 0"*, *"malformed data"* — fire before any schema validator is
+consulted, so those blocks prove the WAF works, not the contract. Two case
+classes are unparseable by design and will always be claimed that way:
+`malformed-body` and `oversized-body`. Skip them to isolate the contract:
+
+```bash
+./scripts/run-schema-abuse.sh contract        # or: --skip malformed-body,oversized-body
+```
+
+The report splits this out for you, reporting how many edge blocks *needed the
+contract* versus how many a generic WAF would have caught anyway — so a run
+cannot look like working schema enforcement when every block came from a parsing
+signal.
+
+Two related choices in the case design, for the same reason. The `content-type`
+cases send a **valid JSON body** and lie only in the header, because the rule
+under test is the declared media type, not whether the body parses. And
+`application/xml` is deliberately not among the content types used: a WAF parses
+that body as XML, fails, and raises a malformed-XML signal — blocking it for its
+encoding rather than for violating the declared media type. `text/plain`,
+`application/x-www-form-urlencoded` and `application/octet-stream` are not
+special-cased by any parser, so a block on those is a real media-type verdict.
+
+**Two more things that will otherwise mislead you:**
 
 1. **The spec never sets `additionalProperties: false`** (it is absent from
    `openapi.ts` entirely), so unknown-property and unknown-parameter cases only

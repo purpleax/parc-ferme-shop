@@ -580,6 +580,16 @@ formats corrupted) and half **curated structural** (undocumented paths,
 undocumented methods, `Content-Type` mismatches, malformed and oversized bodies).
 Run `npm run schema-abuse -- --list` to see every case and the exact rule it breaks.
 
+**If the WAF answers first** — generic parser signals (*"input is not JSON at
+offset 0"*, *"malformed data"*) fire before any schema validator runs, so those
+blocks demonstrate the WAF rather than the contract. Run
+`./scripts/run-schema-abuse.sh contract` to drop the deliberately-unparseable
+cases; the report also splits edge blocks into those that *needed the contract*
+and those a generic WAF would have caught anyway. A useful tell: if only
+`application/xml` is blocked among the content-type cases while `text/plain` and
+form-encoded pass, that is an XML-parser signal, not a media-type rule — a rule
+derived from the spec would reject all of them equally.
+
 **Show in Fastly** — the blocked requests in NGWAF events / API protection
 signals, keyed to the request IDs in `out.json`.
 

@@ -49,6 +49,10 @@ ${BOLD}Parc Fermé API schema-enforcement test launcher${RST}
 
 ${BOLD}Presets${RST}
   quick       One pass over every case (~258 requests) — the standard check
+  contract    Every case EXCEPT the ones with deliberately unparseable bodies.
+              Use this when the WAF's generic JSON signals ("input is not JSON
+              at offset 0", "malformed data") are firing first and masking
+              whether the schema validator is doing anything.
   bulk        20 passes — volume for dashboards and rate-based rules
   list        Print every case and the rule it breaks; sends nothing
   schema      Only the schema-rule violations (enum, format, range, type, required)
@@ -99,7 +103,7 @@ while [ $# -gt 0 ]; do
     --base)         [ $# -ge 2 ] || die "--base needs a URL"; BASE="$2"; shift 2 ;;
     --token)        [ $# -ge 2 ] || die "--token needs a JWT"; TOKEN_ARG="$2"; shift 2 ;;
     --admin-token)  [ $# -ge 2 ] || die "--admin-token needs a JWT"; ADMIN_TOKEN_ARG="$2"; shift 2 ;;
-    quick|bulk|list|schema|structural|strict)
+    quick|contract|bulk|list|schema|structural|strict)
                     PRESET="$1"; shift ;;
     *)              EXTRA+=("$1"); shift ;;
   esac
@@ -112,17 +116,20 @@ if [ -z "$PRESET" ]; then
   printf '%s\n' "${BOLD}  Parc Fermé API schema-enforcement tests${RST} ${DIM}→ ${BASE}${RST}"
   printf '%s\n' ""
   printf '%s\n' "    1) quick       One pass over every case (~258 requests)"
-  printf '%s\n' "    2) bulk        20 passes — volume for dashboards"
-  printf '%s\n' "    3) list        Print the cases, send nothing"
-  printf '%s\n' "    4) schema      Only schema-rule violations (enum/format/range/type/required)"
-  printf '%s\n' "    5) structural  Only undocumented paths/methods, bad Content-Type, bad bodies"
-  printf '%s\n' "    6) strict      Only unknown-property / unknown-parameter cases"
+  printf '%s\n' "    2) contract    Every case except unparseable bodies — use when the WAF's"
+  printf '%s\n' "                   generic JSON signals are masking the schema validator"
+  printf '%s\n' "    3) bulk        20 passes — volume for dashboards"
+  printf '%s\n' "    4) list        Print the cases, send nothing"
+  printf '%s\n' "    5) schema      Only schema-rule violations (enum/format/range/type/required)"
+  printf '%s\n' "    6) structural  Only undocumented paths/methods, bad Content-Type, bad bodies"
+  printf '%s\n' "    7) strict      Only unknown-property / unknown-parameter cases"
   printf '%s\n' ""
-  printf '%s' "  Choose [1-6], or q to quit: "
+  printf '%s' "  Choose [1-7], or q to quit: "
   read -r choice
   case "$choice" in
-    1) PRESET="quick"  ;; 2) PRESET="bulk"       ;; 3) PRESET="list"   ;;
-    4) PRESET="schema" ;; 5) PRESET="structural" ;; 6) PRESET="strict" ;;
+    1) PRESET="quick"  ;; 2) PRESET="contract"   ;; 3) PRESET="bulk"   ;;
+    4) PRESET="list"   ;; 5) PRESET="schema"     ;; 6) PRESET="structural" ;;
+    7) PRESET="strict" ;;
     q|Q|"") info "Nothing to do."; exit 0 ;;
     *) die "Not a valid choice: $choice" ;;
   esac
@@ -134,12 +141,18 @@ fi
 SCHEMA_CLASSES="enum,format,range,type-wrong,required-missing,length"
 STRUCTURAL_CLASSES="undocumented-path,undocumented-method,content-type,malformed-body,oversized-body"
 STRICT_CLASSES="unknown-property,unknown-param"
+WAF_OWNED_CLASSES="malformed-body,oversized-body"
 
 WANT_JSON=1
 case "$PRESET" in
   quick)
     FLAGS=()
     DESC="one pass over every case" ;;
+  contract)
+    # Unparseable and oversized bodies fire a WAF's generic JSON signals before
+    # any schema validator runs, so their blocks say nothing about the contract.
+    FLAGS=(--skip "$WAF_OWNED_CLASSES")
+    DESC="every case except unparseable bodies — isolates the contract from WAF JSON signals" ;;
   bulk)
     FLAGS=(--repeat 20)
     DESC="20 passes — volume for dashboards and rate-based rules" ;;

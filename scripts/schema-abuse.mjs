@@ -342,6 +342,13 @@ function authFor(op) {
 
 // ----------------------------- spec-derived cases -----------------------------
 
+// Classes whose payloads are unparseable by design. A WAF's generic JSON
+// signals ("input is not JSON at offset 0", "malformed data") fire on these
+// before any schema validator is consulted, so an edge block here says nothing
+// about schema enforcement. Reported separately; skip them with
+// --skip malformed-body,oversized-body to test the contract alone.
+const WAF_OWNED_CLASSES = ['malformed-body', 'oversized-body'];
+
 const BAD_UUID = 'not-a-uuid-at-all';
 const BAD_EMAIL = 'definitely-not-an-email';
 const LONG = (n) => 'A'.repeat(n);
@@ -643,20 +650,29 @@ function generateCurated() {
   ];
 
   // Content-Type mismatches on operations that declare application/json only.
-  const CONTENT_TYPES = ['text/plain', 'application/xml', 'application/x-www-form-urlencoded'];
+  //
+  // The body stays VALID JSON and only the header lies. Sending XML or form data
+  // here would trip a WAF's generic "input is not JSON at offset 0" signal before
+  // any schema validator saw the request, which tests the WAF rather than the
+  // contract. The rule under test is the declared media type, and isolating it
+  // means the only thing wrong with the request is that one header.
+  // 'application/xml' is deliberately absent: a WAF parses that body as XML,
+  // fails (it is JSON), and raises a malformed-XML signal — so it gets blocked
+  // for its encoding rather than for violating the declared media type, which
+  // is the opposite of what this class is meant to isolate. These three are not
+  // special-cased by any parser.
+  const CONTENT_TYPES = ['text/plain', 'application/x-www-form-urlencoded', 'application/octet-stream'];
   for (const target of STRUCTURAL_TARGETS) {
     for (const ct of CONTENT_TYPES) {
       addCase({
         cls: 'content-type',
-        rule: `Content-Type '${ct}' where application/json is declared`,
+        rule: `Content-Type '${ct}' where application/json is declared (body is valid JSON)`,
         method: 'POST',
         pathTpl: target,
         template: `POST ${target}`,
         path: target,
         headers: { 'Content-Type': ct },
-        rawBody: ct === 'application/x-www-form-urlencoded'
-          ? 'email=probe%40sim.dev&code=PITSTOP10'
-          : '<payload><email>probe@sim.dev</email></payload>',
+        rawBody: JSON.stringify({ email: HINTS.email, code: 'PITSTOP10' }),
         auth: null,
         writes: true,
       });
@@ -1032,6 +1048,41 @@ function report() {
     const parts = [...edgeStatuses.entries()].sort((a, b) => b[1] - a[1]).map(([st, n]) => `${st} × ${n}`);
     console.log(c.dim(`  Edge-generated responses seen: ${parts.join(', ')}`));
     console.log(c.dim('  (Fastly bot-management challenges surface as 406 — check which status YOUR schema rule returns.)'));
+
+    // Split the edge blocks into those a generic WAF would claim anyway and
+    // those that genuinely required reading the contract. Without this split a
+    // run can look like working schema enforcement when every block came from
+    // a JSON-parsing signal.
+    const edgeBlocked = all.filter((r) => r.verdict === 'edge-blocked');
+    const wafOwned = edgeBlocked.filter((r) => WAF_OWNED_CLASSES.includes(r.cls));
+    const contractOwned = edgeBlocked.filter((r) => !WAF_OWNED_CLASSES.includes(r.cls));
+    if (edgeBlocked.length) {
+      console.log('');
+      console.log(
+        `  ${c.bold('Of the edge blocks:')} ${contractOwned.length} needed the contract, ` +
+          `${wafOwned.length} would trip a generic WAF anyway.`
+      );
+      if (wafOwned.length) {
+        console.log(
+          c.dim('    Unparseable/oversized bodies fire generic JSON signals ("input is not JSON at')
+        );
+        console.log(
+          c.dim('    offset 0", "malformed data") before any schema validator runs, so those blocks')
+        );
+        console.log(c.dim('    prove the WAF works, not the schema. Isolate the contract with:'));
+        console.log(c.dim('      npm run schema-abuse -- --skip malformed-body,oversized-body'));
+      }
+      if (contractOwned.length) {
+        const byCls = new Map();
+        for (const r of contractOwned) byCls.set(r.cls, (byCls.get(r.cls) ?? 0) + 1);
+        const listed = [...byCls.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} × ${n}`);
+        console.log(c.green(`    Contract-only blocks: ${listed.join(', ')}`));
+      } else {
+        console.log(
+          c.yellow('    No block required reading the contract — nothing here demonstrates schema enforcement yet.')
+        );
+      }
+    }
   }
 
   const viaFastly = results.filter((r) => r.servedBy).length;

@@ -5,6 +5,7 @@ import { conflict, notFound } from '../errors.js';
 import { parse, requireAdmin } from '../middleware.js';
 import { mapProduct, PRODUCT_SELECT, slugify, type ProductRow } from './helpers.js';
 import { mapOrder } from './orders.js';
+import { seedDatabase } from '../seed.js';
 
 const router = Router();
 router.use(requireAdmin);
@@ -240,6 +241,22 @@ router.get('/customers/:id', (req, res) => {
     customer: { id: user.id, email: user.email, name: user.name, createdAt: user.created_at },
     orders: orders.map((o) => mapOrder(o, { includeItems: true })),
   });
+});
+
+// ---------- Demo data reset ----------
+
+// Rebuilds the whole demo dataset in place — the same routine `npm run seed`
+// runs — so a demo can be reset from the live admin UI without redeploying the
+// container. Destructive by design: every order, cart, review, contact message
+// and self-registered user is wiped and the seeded catalogue, users, drops,
+// gift cards and promo codes are recreated at their starting values.
+//
+// The seeded admin is inserted first on a fresh sequence, so it keeps user id 1
+// and the caller's JWT stays valid across the reset. Admin passwords follow the
+// usual precedence (ADMIN_PASSWORD env, else generated in production).
+router.post('/reseed', (_req, res) => {
+  const counts = seedDatabase(db);
+  res.json({ reseeded: true, counts });
 });
 
 export default router;

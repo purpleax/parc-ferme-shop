@@ -135,7 +135,7 @@ export function ProductDetail() {
           </div>
 
           <div className="mt-7 flex flex-wrap items-center gap-4">
-            <QtyStepper qty={qty} onChange={setQty} max={Math.min(10, product.stock)} disabled={!inStock} />
+            <QtyStepper qty={qty} onChange={setQty} max={Math.min(100, product.stock)} disabled={!inStock} />
             <button
               disabled={!inStock || busy || !verified}
               onClick={() => void addItem(product.id, qty).catch(() => {})}

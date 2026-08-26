@@ -114,7 +114,9 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   order creation sets **`X-Order-Event`** `order-created|order-failed`, and every payment
   response sets **`X-Payment-Event`** — `payment-attempt` on intent,
   `payment-success|failure` on confirm — for Fastly NGWAF card-testing CC-VAL rules),
-  `admin` (stats, product CRUD with soft-delete, order management, customers), `misc`
+  `admin` (stats, product CRUD with soft-delete, order management, customers, plus
+  `POST /api/admin/reseed` — runs `seedDatabase()` in place so a deployed demo can be reset
+  from the admin dashboard's **Reset demo data** button without a redeploy), `misc`
   (health, newsletter — sets **`X-Newsletter-Event`** `subscribe-success|failure`; contact
   form `POST /api/contact` — free-text WAF injection sink, stored parameterised + never
   rendered as HTML, sets **`X-Contact-Event`** `contact-success|failure`),
@@ -149,6 +151,10 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   `server/openapi.json`/`.yaml` (run `npm run spec` after editing). Covers every route
   **except** the deliberately-undocumented `shadow.ts` surface above.
 - **`seed.ts`** holds the entire demo catalogue/users/orders and the `DEMO_ACCOUNTS`.
+  Catalogue products seed at `MAX_STOCK` (100,000, the admin schema ceiling) so demos never
+  sell out — which also means the "Only N left" badges and the admin Low-stock panel stay
+  empty. The two limited **drops** keep their small quantities on purpose. Per-line cart qty
+  is capped at `MAX_LINE_QTY` (100) in `routes/cart.ts`, mirrored by the client QtyStepper.
   `index.ts` auto-seeds on first run when the products table is empty.
 
 **Client (`client/src/`)** — React 18 + Vite + TS + Tailwind v4. `lib/api.ts` is the

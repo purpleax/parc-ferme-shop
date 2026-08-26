@@ -16,11 +16,14 @@ function cartEvent(res: Response, event: string) {
 }
 
 const cartIdSchema = z.string().uuid('Invalid cart id');
+// Per-line quantity ceiling. Kept in step with the client's QtyStepper max and
+// documented in openapi.ts — raising it here alone lets the UI under-offer.
+export const MAX_LINE_QTY = 100;
 const addItemSchema = z.object({
   productId: z.number().int().positive(),
-  qty: z.number().int().min(1).max(10),
+  qty: z.number().int().min(1).max(MAX_LINE_QTY),
 });
-const updateItemSchema = z.object({ qty: z.number().int().min(1).max(10) });
+const updateItemSchema = z.object({ qty: z.number().int().min(1).max(MAX_LINE_QTY) });
 
 interface CartItemRow {
   id: number;

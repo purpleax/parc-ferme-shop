@@ -35,6 +35,12 @@ const categories = [
   { slug: 'collectibles', name: 'Collectibles', description: 'Pit boards, podium champagne and paddock ephemera.', seed: 'cat-collectibles' },
 ];
 
+// Catalogue products seed at the maximum stock the admin product schema allows
+// (see routes/admin.ts), so a demo never runs a line item out of stock. The two
+// limited drops keep their small, deliberate quantities — scarcity is the point
+// of that demo.
+export const MAX_STOCK = 100_000;
+
 type SeedProduct = {
   sku: string; name: string; cat: string; price: number; compareAt?: number;
   stock: number; rating: number; ratingCount: number; badge?: string; featured?: boolean;
@@ -43,58 +49,58 @@ type SeedProduct = {
 
 const products: SeedProduct[] = [
   // Helmets
-  { sku: 'PF-HE-001', name: '1992 Monza Podium Replica Helmet', cat: 'helmets', price: 28900, stock: 6, rating: 4.9, ratingCount: 87, badge: 'Signed', featured: true,
+  { sku: 'PF-HE-001', name: '1992 Monza Podium Replica Helmet', cat: 'helmets', price: 28900, stock: MAX_STOCK, rating: 4.9, ratingCount: 87, badge: 'Signed', featured: true,
     description: 'A full-size replica of the helmet worn to victory at Monza in 1992, hand-signed across the visor strip. Painted by the original design house, finished with period-correct sponsor decals and supplied with a numbered certificate of authenticity.' },
-  { sku: 'PF-HE-002', name: 'Carbon Track-Spec Helmet Shell', cat: 'helmets', price: 64900, stock: 4, rating: 4.8, ratingCount: 31, badge: 'Limited',
+  { sku: 'PF-HE-002', name: 'Carbon Track-Spec Helmet Shell', cat: 'helmets', price: 64900, stock: MAX_STOCK, rating: 4.8, ratingCount: 31, badge: 'Limited',
     description: 'An unpainted FIA-spec carbon shell from a current-generation helmet manufacturer — the same monocoque construction that sits on the grid today. Display-mounted on a machined aluminium plinth.' },
-  { sku: 'PF-HE-003', name: '1988 Season Tribute Mini Helmet 1:2', cat: 'helmets', price: 18900, stock: 22, rating: 4.7, ratingCount: 164,
+  { sku: 'PF-HE-003', name: '1988 Season Tribute Mini Helmet 1:2', cat: 'helmets', price: 18900, stock: MAX_STOCK, rating: 4.7, ratingCount: 164,
     description: 'A half-scale tribute to the most dominant season in the sport’s history. Sixteen races, fifteen wins — and one unmistakable paint scheme, faithfully reproduced with a clear-coat lacquer finish.' },
-  { sku: 'PF-HE-004', name: 'Visor Tear-Off Set — Monaco', cat: 'helmets', price: 8900, compareAt: 11900, stock: 31, rating: 4.5, ratingCount: 92, badge: 'Sale',
+  { sku: 'PF-HE-004', name: 'Visor Tear-Off Set — Monaco', cat: 'helmets', price: 8900, compareAt: 11900, stock: MAX_STOCK, rating: 4.5, ratingCount: 92, badge: 'Sale',
     description: 'Three genuine visor tear-offs peeled in anger through the streets of Monte Carlo, framed against a circuit map with turn-by-turn annotations. The cheapest way to own something that has actually lapped Monaco.' },
   // Race-worn
-  { sku: 'PF-RW-001', name: 'Race-Worn Nomex Gloves — Silverstone 1997', cat: 'race-worn', price: 119000, stock: 2, rating: 5.0, ratingCount: 12, badge: 'Race-worn', featured: true,
+  { sku: 'PF-RW-001', name: 'Race-Worn Nomex Gloves — Silverstone 1997', cat: 'race-worn', price: 119000, stock: MAX_STOCK, rating: 5.0, ratingCount: 12, badge: 'Race-worn', featured: true,
     description: 'A matched pair of Nomex gloves worn through a full British Grand Prix distance in 1997, complete with visible wheel-wear across both palms. Photo-matched to broadcast footage and accompanied by team provenance papers.' },
-  { sku: 'PF-RW-002', name: 'Pit Crew Fireproof Suit — Northline Racing', cat: 'race-worn', price: 74900, stock: 5, rating: 4.8, ratingCount: 26,
+  { sku: 'PF-RW-002', name: 'Pit Crew Fireproof Suit — Northline Racing', cat: 'race-worn', price: 74900, stock: MAX_STOCK, rating: 4.8, ratingCount: 26,
     description: 'A complete fireproof pit suit from the Northline Racing crew, used across a full season of sub-three-second stops. Scuffs, fuel staining and all — this one worked for a living.' },
-  { sku: 'PF-RW-003', name: 'Race Suit Replica — Scuderia Veloce 2024', cat: 'race-worn', price: 32900, stock: 14, rating: 4.6, ratingCount: 118,
+  { sku: 'PF-RW-003', name: 'Race Suit Replica — Scuderia Veloce 2024', cat: 'race-worn', price: 32900, stock: MAX_STOCK, rating: 4.6, ratingCount: 118,
     description: 'An official replica of the Scuderia Veloce 2024 race suit in triple-layer construction with embroidered sponsor patches. Cut to the same pattern as the drivers’ own, minus the champagne stains.' },
-  { sku: 'PF-RW-004', name: 'Driver Boots — Practice Session Worn', cat: 'race-worn', price: 45900, stock: 3, rating: 4.7, ratingCount: 19, badge: 'Race-worn',
+  { sku: 'PF-RW-004', name: 'Driver Boots — Practice Session Worn', cat: 'race-worn', price: 45900, stock: MAX_STOCK, rating: 4.7, ratingCount: 19, badge: 'Race-worn',
     description: 'Lightweight race boots worn through free practice at a 2023 European round, with heel wear from the footwell and a signed lace tag. Sized 42, displayed better than driven.' },
   // Scale models
-  { sku: 'PF-SM-001', name: '1:8 Scale Championship Car — 2021 Season', cat: 'models', price: 189000, stock: 3, rating: 5.0, ratingCount: 22, badge: 'Limited', featured: true,
+  { sku: 'PF-SM-001', name: '1:8 Scale Championship Car — 2021 Season', cat: 'models', price: 189000, stock: MAX_STOCK, rating: 5.0, ratingCount: 22, badge: 'Limited', featured: true,
     description: 'Over 1,000 individually engineered parts, a ten-month build time and a paint match taken from the team’s own spec sheets. This 1:8 masterpiece of the 2021 title winner is the closest thing to the car without a garage.' },
-  { sku: 'PF-SM-002', name: '1:18 Classic V12 — Spa Winner 1995', cat: 'models', price: 24900, stock: 18, rating: 4.8, ratingCount: 203,
+  { sku: 'PF-SM-002', name: '1:18 Classic V12 — Spa Winner 1995', cat: 'models', price: 24900, stock: MAX_STOCK, rating: 4.8, ratingCount: 203,
     description: 'The last of the great V12 winners, captured in 1:18 with opening bodywork, detailed pushrod suspension and rain-spec Goodyears — exactly as it crossed the line at a soaking Spa-Francorchamps.' },
-  { sku: 'PF-SM-003', name: '1:43 Grid Set — Full 2026 Season', cat: 'models', price: 99900, stock: 7, rating: 4.7, ratingCount: 41, badge: 'New',
+  { sku: 'PF-SM-003', name: '1:43 Grid Set — Full 2026 Season', cat: 'models', price: 99900, stock: MAX_STOCK, rating: 4.7, ratingCount: 41, badge: 'New',
     description: 'All eleven teams, both cars, one walnut display case. The complete 2026 grid in 1:43 resin with photo-etched details, delivered with a numbered plaque and team-by-team specification booklet.' },
-  { sku: 'PF-SM-004', name: 'Wind Tunnel Model — Front Wing Section', cat: 'models', price: 459000, stock: 1, rating: 5.0, ratingCount: 6, badge: 'Limited',
+  { sku: 'PF-SM-004', name: 'Wind Tunnel Model — Front Wing Section', cat: 'models', price: 459000, stock: MAX_STOCK, rating: 5.0, ratingCount: 6, badge: 'Limited',
     description: 'A genuine 60%-scale wind tunnel front wing section, rapid-prototyped and pressure-tapped by a midfield team during 2019 development. One of one — when it’s gone, it’s gone.' },
   // Car parts
-  { sku: 'PF-PT-001', name: 'Carbon Front Wing Endplate — 2019 Spec', cat: 'parts', price: 159000, stock: 2, rating: 4.9, ratingCount: 17, badge: 'Race-worn', featured: true,
+  { sku: 'PF-PT-001', name: 'Carbon Front Wing Endplate — 2019 Spec', cat: 'parts', price: 159000, stock: MAX_STOCK, rating: 4.9, ratingCount: 17, badge: 'Race-worn', featured: true,
     description: 'A full carbon front wing endplate that started a Grand Prix in 2019, retired after contact at turn one and retrieved by the team. Stone-chipped, rubber-marked and absolutely genuine, with a team letter of provenance.' },
-  { sku: 'PF-PT-002', name: 'F1 Steering Wheel Replica — Fully Wired', cat: 'parts', price: 84900, stock: 6, rating: 4.8, ratingCount: 54,
+  { sku: 'PF-PT-002', name: 'F1 Steering Wheel Replica — Fully Wired', cat: 'parts', price: 84900, stock: MAX_STOCK, rating: 4.8, ratingCount: 54,
     description: 'A full-size, fully wired replica of a current-spec steering wheel: working rotaries, paddle clutch, OLED display loop and a carbon plate. USB out, so it doubles as the world’s most overqualified sim wheel.' },
-  { sku: 'PF-PT-003', name: 'Magnesium Wheel Rim — Race Used', cat: 'parts', price: 69900, stock: 4, rating: 4.7, ratingCount: 28, badge: 'Race-worn',
+  { sku: 'PF-PT-003', name: 'Magnesium Wheel Rim — Race Used', cat: 'parts', price: 69900, stock: MAX_STOCK, rating: 4.7, ratingCount: 28, badge: 'Race-worn',
     description: 'A forged magnesium rear rim that completed two Grand Prix race distances, complete with brake-dust patina and tyre-bead witness marks. Supplied with a tempered glass top for coffee-table duty.' },
-  { sku: 'PF-PT-004', name: 'Carbon Brake Disc & Caliper Display', cat: 'parts', price: 54900, stock: 8, rating: 4.6, ratingCount: 36,
+  { sku: 'PF-PT-004', name: 'Carbon Brake Disc & Caliper Display', cat: 'parts', price: 54900, stock: MAX_STOCK, rating: 4.6, ratingCount: 36,
     description: 'A carbon-carbon brake disc and six-piston caliper assembly, sectioned to show the internal vane structure that survives 1,000°C. Mounted on a rotating display base with an engraved data plate.' },
   // Prints & art
-  { sku: 'PF-PR-001', name: 'Monaco Hairpin — Fine Art Print', cat: 'prints', price: 12900, stock: 25, rating: 4.8, ratingCount: 141, featured: true,
+  { sku: 'PF-PR-001', name: 'Monaco Hairpin — Fine Art Print', cat: 'prints', price: 12900, stock: MAX_STOCK, rating: 4.8, ratingCount: 141, featured: true,
     description: 'Shot from the Fairmont balcony on a medium-format back, this print captures the slowest corner in motorsport at its most theatrical. Giclée on 308gsm cotton rag, embossed and numbered, edition of 250.' },
-  { sku: 'PF-PR-002', name: 'Spa Eau Rouge Panorama — Lithograph', cat: 'prints', price: 29900, stock: 12, rating: 4.9, ratingCount: 64, badge: 'Limited',
+  { sku: 'PF-PR-002', name: 'Spa Eau Rouge Panorama — Lithograph', cat: 'prints', price: 29900, stock: MAX_STOCK, rating: 4.9, ratingCount: 64, badge: 'Limited',
     description: 'A metre-wide panoramic lithograph of Eau Rouge–Raidillon taken in changing weather, the most photographed hundred metres of tarmac in racing. Edition of 100, each signed by the photographer.' },
-  { sku: 'PF-PR-003', name: '1976 Season Poster — Restored Archive', cat: 'prints', price: 8900, stock: 40, rating: 4.5, ratingCount: 187,
+  { sku: 'PF-PR-003', name: '1976 Season Poster — Restored Archive', cat: 'prints', price: 8900, stock: MAX_STOCK, rating: 4.5, ratingCount: 187,
     description: 'A digitally restored reproduction of the iconic 1976 season poster, the year the championship went to the final race in the rain at Fuji. Offset-printed on heavyweight matte stock.' },
-  { sku: 'PF-PR-004', name: 'Night Race Photography — Marina Bay', cat: 'prints', price: 14900, stock: 19, rating: 4.7, ratingCount: 73, badge: 'New',
+  { sku: 'PF-PR-004', name: 'Night Race Photography — Marina Bay', cat: 'prints', price: 14900, stock: MAX_STOCK, rating: 4.7, ratingCount: 73, badge: 'New',
     description: 'Long-exposure photography from the Singapore night race: 1,600 lighting rigs, one car, and a ribbon of light through the city. Printed on metallic pearl paper that makes the floodlights glow.' },
   // Collectibles
-  { sku: 'PF-CO-001', name: 'Podium Champagne — Signed Magnum', cat: 'collectibles', price: 89900, stock: 3, rating: 4.9, ratingCount: 15, badge: 'Signed',
+  { sku: 'PF-CO-001', name: 'Podium Champagne — Signed Magnum', cat: 'collectibles', price: 89900, stock: MAX_STOCK, rating: 4.9, ratingCount: 15, badge: 'Signed',
     description: 'An empty podium magnum from a 2022 race weekend, sprayed on the rostrum and signed by all three finishers before it left the room. Display case, podium photo and authentication included.' },
-  { sku: 'PF-CO-002', name: 'Pit Board — Final Lap Display', cat: 'collectibles', price: 49900, stock: 5, rating: 4.8, ratingCount: 23,
+  { sku: 'PF-CO-002', name: 'Pit Board — Final Lap Display', cat: 'collectibles', price: 49900, stock: MAX_STOCK, rating: 4.8, ratingCount: 23,
     description: 'A genuine carbon pit board hung over the wall on the final lap of a 2021 victory, still loaded with its last message: P1 — BOX THIS LAP IN. The most analogue piece of technology in modern F1.' },
-  { sku: 'PF-CO-003', name: 'Team Cap — 2026 Limited Edition', cat: 'collectibles', price: 4500, stock: 60, rating: 4.4, ratingCount: 312, badge: 'New',
+  { sku: 'PF-CO-003', name: 'Team Cap — 2026 Limited Edition', cat: 'collectibles', price: 4500, stock: MAX_STOCK, rating: 4.4, ratingCount: 312, badge: 'New',
     description: 'The 2026 season team cap in a numbered limited run, with flat embroidery, a carbon-weave brim underside and the launch-livery colourway that sold out trackside in a weekend.' },
-  { sku: 'PF-CO-004', name: 'Paddock Pass Collection 1984–1999', cat: 'collectibles', price: 39900, stock: 4, rating: 4.9, ratingCount: 31, featured: true,
+  { sku: 'PF-CO-004', name: 'Paddock Pass Collection 1984–1999', cat: 'collectibles', price: 39900, stock: MAX_STOCK, rating: 4.9, ratingCount: 31, featured: true,
     description: 'Sixteen seasons of laminated paddock passes from a working press photographer, framed chronologically — a pocket history of the sport’s golden era, from turbo monsters to grooved tyres.' },
 ];
 

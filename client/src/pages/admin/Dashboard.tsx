@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import type { AdminStats } from '../../lib/types';
 import { formatDate, formatPrice } from '../../lib/format';
-import { ErrorState, StatusBadge } from '../../components/ui';
+import { ErrorState, Modal, Spinner, StatusBadge } from '../../components/ui';
+import { useToast } from '../../context/ToastContext';
 
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -15,9 +16,14 @@ function StatCard({ label, value, hint }: { label: string; value: string; hint?:
   );
 }
 
+type ReseedCounts = Record<string, number>;
+
 export function AdminDashboard() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [reseeding, setReseeding] = useState(false);
+  const { toast } = useToast();
 
   const load = () => {
     setError(null);
@@ -27,12 +33,40 @@ export function AdminDashboard() {
   };
   useEffect(load, []);
 
+  // Rebuilds the demo dataset server-side, then refetches the stats so the
+  // dashboard reflects the reset without a page reload.
+  const reseed = async () => {
+    setReseeding(true);
+    try {
+      const res = await api<{ counts: ReseedCounts }>('/admin/reseed', { method: 'POST' });
+      setConfirming(false);
+      setStats(null);
+      load();
+      toast(`Demo data reset — ${res.counts.products} products, ${res.counts.orders} orders`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Reseed failed', 'error');
+    } finally {
+      setReseeding(false);
+    }
+  };
+
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
     <div className="animate-fade-up">
-      <h1 className="font-display text-2xl">Dashboard</h1>
-      <p className="mt-1 text-sm text-muted">Storefront performance at a glance.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl">Dashboard</h1>
+          <p className="mt-1 text-sm text-muted">Storefront performance at a glance.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-muted transition hover:border-terracotta/40 hover:bg-terracotta/10 hover:text-terracotta"
+        >
+          Reset demo data
+        </button>
+      </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats ? (
@@ -115,6 +149,36 @@ export function AdminDashboard() {
           </div>
         </div>
       </div>
+
+      {confirming && (
+        <Modal title="Reset demo data?" onClose={() => (reseeding ? null : setConfirming(false))}>
+          <p className="text-sm text-muted">
+            This rebuilds the store from the seed data. Every order, cart, review, contact message and
+            self-registered customer is deleted; the catalogue, demo accounts, limited drops, gift cards and promo
+            codes return to their starting values.
+          </p>
+          <p className="mt-3 text-sm text-muted">You will stay signed in. This cannot be undone.</p>
+          <div className="mt-6 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              disabled={reseeding}
+              className="rounded-full px-5 py-2.5 text-sm font-medium text-muted transition hover:bg-graphite disabled:opacity-60"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={reseed}
+              disabled={reseeding}
+              className="flex items-center gap-2 rounded-full bg-terracotta px-6 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+            >
+              {reseeding && <Spinner className="h-4 w-4" />}
+              {reseeding ? 'Resetting…' : 'Reset everything'}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

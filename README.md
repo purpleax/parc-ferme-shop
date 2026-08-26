@@ -324,6 +324,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `GET/POST /api/admin/products` · `PUT/DELETE /api/admin/products/{id}` | admin | Product management (soft delete) |
 | `GET /api/admin/orders[?status=]` · `GET/PATCH /api/admin/orders/{id}` | admin | Order viewing + status updates |
 | `GET /api/admin/customers` · `GET /api/admin/customers/{id}` | admin | Customer viewing |
+| `POST /api/admin/reseed` | admin | Reset the demo data — wipes and rebuilds every table from the seed |
 
 Every auth response carries an **`X-Auth-Event`** header so an edge WAF (Fastly
 NGWAF ATO templated rules) can key off the origin's outcome: `login-success` /
@@ -374,7 +375,7 @@ curl -sI http://localhost:4000/api/images/products/monaco-hairpin-fine-art-print
 
 - 6 categories (Helmets, Race-Worn, Scale Models, Car Parts, Prints & Art,
   Collectibles), 24 F1 memorabilia products (prices, sale prices, badges,
-  ratings, stock levels)
+  ratings)
 - 2 limited **drops** (one live, one upcoming) shown on `/drops` — kept out of the
   general catalogue; the live one is capped at 1 per customer
 - 5 test gift cards + 5 test promo codes (see the tables above)
@@ -383,6 +384,36 @@ curl -sI http://localhost:4000/api/images/products/monaco-hairpin-fine-art-print
 - 1 admin + 4 customers (credentials above)
 - 5 historical orders in various statuses, with payments — so order history,
   the admin dashboard and customer lifetime-spend are populated immediately
+
+### Stock levels
+
+Every catalogue product seeds at `MAX_STOCK` (100,000 — the ceiling the admin
+product schema allows), so a demo can add to cart, check out and run the traffic
+simulator indefinitely without anything selling out. The consequence is that the
+"Only N left" scarcity badges and the admin dashboard's **Low stock** panel stay
+empty until you edit a product's stock down by hand in `/admin/products`.
+
+The two limited **drops** deliberately keep their small quantities (8 and 25,
+with per-customer caps) — running out is the point of that demo.
+
+Per-line cart quantity is capped at 100 (`MAX_LINE_QTY` in
+`server/src/routes/cart.ts`, mirrored by the quantity stepper in the client).
+
+### Resetting the demo data
+
+Three ways, in order of convenience:
+
+| Where | How |
+| --- | --- |
+| **Live site (no redeploy)** | Sign in as admin → **Dashboard** → **Reset demo data** → confirm. Calls `POST /api/admin/reseed`. |
+| Any host, via API | `curl -X POST -H "Authorization: Bearer $TOKEN" https://<host>/api/admin/reseed` |
+| Local checkout | `npm run seed` |
+
+All three run the same `seedDatabase()` routine: every order, cart, review,
+contact message and self-registered user is deleted, and the catalogue, demo
+accounts, drops, gift cards and promo codes return to their starting values.
+The seeded admin keeps user id 1, so an admin token stays valid across a reset.
+`ADMIN_PASSWORD` is re-applied on every reseed.
 
 Re-running the seed **resets everything** to this state — handy between demos.
 
@@ -675,7 +706,8 @@ special-cased by any parser, so a block on those is a real media-type verdict.
 
 **Heads-up:** this runs the full surface including writes. If the edge misses a
 write violation and the origin accepts it, the demo store gains junk rows —
-`npm run seed` resets it.
+`npm run seed` resets it locally, or **Reset demo data** on the admin dashboard
+on a deployed instance.
 
 ### Password-reset success traffic (for the WAF dashboard)
 
@@ -776,7 +808,7 @@ and the cacheable image endpoint are all served from that one origin.
 | `EADDRINUSE: 4000` or `5173` | Another process owns the port: `lsof -i :4000` then kill it, or set `PORT=4001` (and update `client/vite.config.ts` proxy). |
 | Payment always declines | You're using a decline test card. Use `4242 4242 4242 4242` with a **future** expiry. |
 | “Cart not found” after restarting with a re-seed | The browser kept an old cart id. The app auto-recovers on next add-to-cart; or clear the site's localStorage. |
-| Data looks messy after experimenting | `npm run seed` resets everything to pristine demo state. |
+| Data looks messy after experimenting | `npm run seed` locally, or **Reset demo data** on the admin dashboard (`POST /api/admin/reseed`) on a deployed instance — no redeploy needed. |
 | A product shows old/wrong artwork after re-running `fetch-images` | Images are served with a 1-day `immutable` cache. Hard-refresh (Cmd/Ctrl+Shift+R) or open a private window. |
 | `npm run fetch-images` reports `429` and some images fall back to SVG | Wikimedia rate-limited you. The script backs off and is re-runnable — just run it again; already-downloaded files are skipped. |
 | Docker build fails on `npm ci` | Stale lockfiles after editing package.json manually — run `npm install` in `server/` and `client/` locally and rebuild. |

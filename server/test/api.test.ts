@@ -1131,3 +1131,46 @@ describe('contact form (WAF injection sink)', () => {
     expect(ok.status).toBe(201);
   });
 });
+
+// Runs last on purpose: a reseed wipes the shared in-memory DB, so anything
+// after it would be testing against rebuilt rows.
+describe('admin reseed (demo reset)', () => {
+  it('requires an admin token', async () => {
+    const anon = await request(app).post('/api/admin/reseed');
+    expect(anon.status).toBe(401);
+    const customer = await request(app).post('/api/admin/reseed').set('Authorization', `Bearer ${customerToken}`);
+    expect(customer.status).toBe(403);
+  });
+
+  it('rebuilds the demo data and keeps the caller signed in', async () => {
+    // Dirty the store first so the reset has something to undo.
+    const contact = await request(app)
+      .post('/api/contact')
+      .send({ name: 'Ava Chen', email: 'ava@demo.dev', subject: 'Pre-reseed', message: 'This should not survive.' });
+    expect(contact.status).toBe(201);
+
+    const res = await request(app).post('/api/admin/reseed').set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.reseeded).toBe(true);
+    expect(res.body.counts.products).toBeGreaterThan(0);
+    expect(res.body.counts.orders).toBeGreaterThan(0);
+
+    // The seeded admin keeps user id 1, so the token used for the reset still works.
+    const after = await request(app).get('/api/admin/stats').set('Authorization', `Bearer ${adminToken}`);
+    expect(after.status).toBe(200);
+    // Stats count every active product; counts.products is the catalogue only (drops are extra).
+    expect(after.body.stats.productCount).toBe(res.body.counts.products + res.body.counts.drops);
+  });
+
+  it('restores catalogue stock to the maximum and leaves the drops scarce', async () => {
+    const { MAX_STOCK } = await import('../src/seed.js');
+    const list = await request(app).get('/api/products?limit=50');
+    expect(list.status).toBe(200);
+    expect(list.body.items.length).toBeGreaterThan(0);
+    for (const p of list.body.items as { stock: number }[]) expect(p.stock).toBe(MAX_STOCK);
+
+    const drops = await request(app).get('/api/drops');
+    expect(drops.status).toBe(200);
+    for (const d of drops.body.items as { stock: number }[]) expect(d.stock).toBeLessThan(MAX_STOCK);
+  });
+});

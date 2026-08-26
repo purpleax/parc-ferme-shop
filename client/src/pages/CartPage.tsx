@@ -66,7 +66,7 @@ export function CartPage() {
                     qty={item.qty}
                     onChange={(q) => void updateItem(item.id, q)}
                     disabled={busy}
-                    max={Math.min(10, item.stock)}
+                    max={Math.min(100, item.stock)}
                   />
                   <span className="font-semibold">{formatPrice(item.lineTotalCents)}</span>
                 </div>

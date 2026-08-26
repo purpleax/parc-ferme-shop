@@ -499,7 +499,7 @@ export const openapiSpec = {
       post: {
         tags: ['Cart'], summary: 'Add a product to the cart',
         parameters: [{ name: 'cartId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
-        requestBody: { required: true, ...json({ type: 'object', required: ['productId', 'qty'], properties: { productId: { type: 'integer' }, qty: { type: 'integer', minimum: 1, maximum: 10 } } }) },
+        requestBody: { required: true, ...json({ type: 'object', required: ['productId', 'qty'], properties: { productId: { type: 'integer' }, qty: { type: 'integer', minimum: 1, maximum: 100 } } }) },
         responses: { '201': { description: 'Updated cart (X-Cart-Event: add-success)', headers: cartEventHeader }, '400': errorResponse('Insufficient stock / validation (X-Cart-Event: add-failure)'), '404': errorResponse('Cart or product not found (X-Cart-Event: add-failure)') },
       },
     },
@@ -510,7 +510,7 @@ export const openapiSpec = {
           { name: 'cartId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
           { name: 'itemId', in: 'path', required: true, schema: { type: 'integer' } },
         ],
-        requestBody: { required: true, ...json({ type: 'object', required: ['qty'], properties: { qty: { type: 'integer', minimum: 1, maximum: 10 } } }) },
+        requestBody: { required: true, ...json({ type: 'object', required: ['qty'], properties: { qty: { type: 'integer', minimum: 1, maximum: 100 } } }) },
         responses: { '200': { description: 'Updated cart' }, '404': errorResponse('Item not found') },
       },
       delete: {
@@ -830,6 +830,24 @@ export const openapiSpec = {
         tags: ['Admin'], summary: 'Customer detail with orders', security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { '200': { description: 'Customer' }, '404': errorResponse('Not found') },
+      },
+    },
+    '/api/admin/reseed': {
+      post: {
+        tags: ['Admin'],
+        summary: 'Reset the demo data',
+        description:
+          'Wipes and rebuilds the entire demo dataset — the same routine `npm run seed` runs — so a demo can be ' +
+          'reset without redeploying. **Destructive**: every order, cart, review, contact message and ' +
+          'self-registered user is deleted, and the seeded catalogue, users, drops, gift cards and promo codes are ' +
+          'recreated at their starting values. Catalogue stock returns to its maximum; the two limited drops return ' +
+          'to their small deliberate quantities. The caller\'s admin token stays valid across the reset.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Demo data rebuilt; returns the row counts per table' },
+          '401': errorResponse('Missing or invalid token'),
+          '403': errorResponse('Admin only'),
+        },
       },
     },
   },

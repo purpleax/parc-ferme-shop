@@ -6,6 +6,7 @@ import { ApiError } from '../lib/api';
 import { extractFieldErrors } from '../lib/errors';
 import { DeviceVerification } from '../components/DeviceVerification';
 import { Field, Spinner } from '../components/ui';
+import { safeNext } from '../lib/safeNext';
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
@@ -25,7 +26,7 @@ export function Login() {
   const { verified } = useDeviceVerification();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = params.get('next') ?? '/';
+  const next = safeNext(params.get('next'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +85,7 @@ export function Register() {
   const { verified } = useDeviceVerification();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = params.get('next') ?? '/';
+  const next = safeNext(params.get('next'));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

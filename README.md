@@ -419,7 +419,8 @@ All three run the same `seedDatabase()` routine: every order, cart, review,
 contact message and self-registered user is deleted, and the catalogue, demo
 accounts, drops, gift cards and promo codes return to their starting values.
 The seeded admin keeps user id 1, so an admin token stays valid across a reset.
-`ADMIN_PASSWORD` is re-applied on every reseed.
+`ADMIN_PASSWORD` is re-applied on every reseed; when it isn't set, a production
+reset keeps the admin's current password rather than generating a new one.
 
 Re-running the seed **resets everything** to this state — handy between demos.
 
@@ -753,7 +754,7 @@ Enable it on the server by setting `RESET_TEST_DOMAIN=resettest.dev` (in your ro
 |---|---|---|
 | `PORT` | `4000` | API port |
 | `JWT_SECRET` | dev-only fallback | **Required in production** — a unique 32+ char secret (`openssl rand -hex 32`). The API refuses to boot in production if it's missing or a known repo default. |
-| `ADMIN_PASSWORD` | — | Seeded admin password. In production, if unset, a random one is generated and printed once to the boot log. Dev/test use the demo password. |
+| `ADMIN_PASSWORD` | — | Seeded admin password. In production, if unset, a random one is generated on the first seed and printed once to the boot log; a later demo reset keeps it. Dev/test use the demo password. |
 | `DATABASE_PATH` | `server/data/store.db` | `:memory:` used by tests |
 | `LOG_FILE` | `server/logs/api.log` | JSON request log |
 | `LOG_MAX_BYTES` | `52428800` (50 MB) | Size at which the request log is rotated to `api.log.1` (one previous file is kept; minimum 1 MB) |

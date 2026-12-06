@@ -78,16 +78,37 @@ export function needsRehash(stored: string): boolean {
   return !stored.startsWith(`${PREFIX}$`);
 }
 
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  if (needsRehash(stored)) return bcrypt.compare(password, stored);
+interface StoredScrypt {
+  salt: Buffer;
+  expected: Buffer;
+  n: number;
+  r: number;
+  p: number;
+}
 
+function parseStored(stored: string): StoredScrypt | null {
   const [, n, r, p, salt, hash] = stored.split('$');
   const expected = Buffer.from(hash ?? '', 'base64url');
   const cost = [Number(n), Number(r), Number(p)];
-  if (expected.length !== KEY_LENGTH || !salt || cost.some((v) => !Number.isInteger(v) || v < 1)) return false;
+  if (expected.length !== KEY_LENGTH || !salt || cost.some((v) => !Number.isInteger(v) || v < 1)) return null;
   // Never spend more than the current cost on a stored value, however it got there.
-  if (cost[0] > SCRYPT_N || cost[1] > SCRYPT_R || cost[2] > SCRYPT_P) return false;
+  if (cost[0] > SCRYPT_N || cost[1] > SCRYPT_R || cost[2] > SCRYPT_P) return null;
+  return { salt: Buffer.from(salt, 'base64url'), expected, n: cost[0], r: cost[1], p: cost[2] };
+}
 
-  const actual = await scryptLimited(password, Buffer.from(salt, 'base64url'), cost[0], cost[1], cost[2]);
-  return crypto.timingSafeEqual(actual, expected);
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  if (needsRehash(stored)) return bcrypt.compare(password, stored);
+  const parsed = parseStored(stored);
+  if (!parsed) return false;
+  const actual = await scryptLimited(password, parsed.salt, parsed.n, parsed.r, parsed.p);
+  return crypto.timingSafeEqual(actual, parsed.expected);
+}
+
+// Blocking variant, for the seed only (see hashPasswordSync).
+export function verifyPasswordSync(password: string, stored: string): boolean {
+  if (needsRehash(stored)) return bcrypt.compareSync(password, stored);
+  const parsed = parseStored(stored);
+  if (!parsed) return false;
+  const actual = crypto.scryptSync(password, parsed.salt, KEY_LENGTH, { N: parsed.n, r: parsed.r, p: parsed.p });
+  return crypto.timingSafeEqual(actual, parsed.expected);
 }

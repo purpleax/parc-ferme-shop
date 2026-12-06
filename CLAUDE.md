@@ -59,7 +59,8 @@ do require a running server (`API_URL` env overrides the base URL).
 - **Production secrets**: `JWT_SECRET` is **required** in production (`NODE_ENV=production`) —
   the app refuses to boot without a unique 32+ char value (repo defaults are blocklisted), and
   JWTs are pinned to `HS256`. The seeded admin password comes from `ADMIN_PASSWORD`, or is
-  randomly generated and logged once. `Admin123!`/`Customer123!` never apply in production.
+  randomly generated and logged once on the first seed; without `ADMIN_PASSWORD`, a demo reset
+  keeps the admin's current password (`adminPasswordHash` in `seed.ts`). `Admin123!`/`Customer123!` never apply in production.
 
 ## Architecture (the big picture)
 

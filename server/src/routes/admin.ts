@@ -256,8 +256,9 @@ router.get('/customers/:id', (req, res) => {
 // gift cards and promo codes are recreated at their starting values.
 //
 // The seeded admin is inserted first on a fresh sequence, so it keeps user id 1
-// and the caller's JWT stays valid across the reset. Admin passwords follow the
-// usual precedence (ADMIN_PASSWORD env, else generated in production).
+// and the caller's JWT stays valid across the reset. The admin password is
+// ADMIN_PASSWORD when set; otherwise production keeps the one already in use
+// (see adminPasswordHash in seed.ts).
 router.post('/reseed', (_req, res) => {
   const counts = seedDatabase(db);
   res.json({ reseeded: true, counts });

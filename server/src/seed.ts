@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { hashPasswordSync } from './password.js';
+import { hashPasswordSync, verifyPasswordSync } from './password.js';
 import type { Db } from './db.js';
 
 export const DEMO_ACCOUNTS = {
@@ -9,21 +9,34 @@ export const DEMO_ACCOUNTS = {
 };
 
 // The seeded admin is privileged, so it must never be provisioned with the
-// repo-known demo password in production. Precedence: ADMIN_PASSWORD env → a
-// freshly generated random password (printed once to the boot log) → the stable
-// demo password (dev/test only, keeps local workflows and tests working).
-export function resolveAdminPassword(): string {
-  const provided = process.env.ADMIN_PASSWORD;
-  if (provided) return provided;
-  if (config.env === 'production') {
-    const generated = crypto.randomBytes(18).toString('base64url');
-    console.log(
-      `\x1b[33m[seed]\x1b[0m Generated admin password for ${DEMO_ACCOUNTS.admin.email}: ${generated}\n` +
-        '       Save it now — it is not shown again. Set ADMIN_PASSWORD to choose your own.'
-    );
-    return generated;
+// repo-known demo password in production. In order:
+//   1. ADMIN_PASSWORD, when set.
+//   2. Outside production: the stable demo password (keeps local runs and
+//      tests working).
+//   3. In production, on a demo reset: the password the admin already has.
+//      Generating a new one here used to change the password of whoever
+//      pressed "Reset demo data", with the replacement only in the server log.
+//   4. In production, first seed: a random password, printed once to the log.
+export interface AdminPasswordOptions {
+  env: string;
+  provided?: string; // ADMIN_PASSWORD
+  existingHash?: string; // the admin's hash before a reseed, if there was one
+}
+
+export function adminPasswordHash(opts: AdminPasswordOptions): string {
+  if (opts.provided) return hashPasswordSync(opts.provided);
+  if (opts.env !== 'production') return hashPasswordSync(DEMO_ACCOUNTS.admin.password);
+  // A database first seeded outside production still holds the demo password;
+  // that one is never carried forward.
+  if (opts.existingHash && !verifyPasswordSync(DEMO_ACCOUNTS.admin.password, opts.existingHash)) {
+    return opts.existingHash;
   }
-  return DEMO_ACCOUNTS.admin.password;
+  const generated = crypto.randomBytes(18).toString('base64url');
+  console.log(
+    `\x1b[33m[seed]\x1b[0m Generated admin password for ${DEMO_ACCOUNTS.admin.email}: ${generated}\n` +
+      '       Save it now — it is not shown again. Set ADMIN_PASSWORD to choose your own.'
+  );
+  return hashPasswordSync(generated);
 }
 
 const categories = [
@@ -119,6 +132,14 @@ export function seedDatabase(db: Db) {
     tokenVersions.set(row.email, row.token_version);
   }
   const versionOf = (email: string) => tokenVersions.get(email) ?? 0;
+  const existingAdmin = db
+    .prepare("SELECT password_hash FROM users WHERE email = ? AND role = 'admin'")
+    .get(DEMO_ACCOUNTS.admin.email) as { password_hash: string } | undefined;
+  const adminHash = adminPasswordHash({
+    env: config.env,
+    provided: process.env.ADMIN_PASSWORD || undefined,
+    existingHash: existingAdmin?.password_hash,
+  });
 
   const wipe = db.transaction(() => {
     db.exec(`
@@ -164,7 +185,7 @@ export function seedDatabase(db: Db) {
   const insertUser = db.prepare(
     "INSERT INTO users (email, password_hash, name, role, created_at, token_version) VALUES (?, ?, ?, ?, datetime('now', ?), ?)"
   );
-  insertUser.run(DEMO_ACCOUNTS.admin.email, hash(resolveAdminPassword()), DEMO_ACCOUNTS.admin.name, 'admin', '-90 days', versionOf(DEMO_ACCOUNTS.admin.email));
+  insertUser.run(DEMO_ACCOUNTS.admin.email, adminHash, DEMO_ACCOUNTS.admin.name, 'admin', '-90 days', versionOf(DEMO_ACCOUNTS.admin.email));
   const avaId = Number(
     insertUser.run(DEMO_ACCOUNTS.customer.email, hash(DEMO_ACCOUNTS.customer.password), DEMO_ACCOUNTS.customer.name, 'customer', '-45 days', versionOf(DEMO_ACCOUNTS.customer.email)).lastInsertRowid
   );

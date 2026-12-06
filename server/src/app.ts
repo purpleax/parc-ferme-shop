@@ -38,7 +38,10 @@ export function createApp() {
   app.use(requestId);
   app.use(requestLogger);
   app.use(attachUser);
-  app.use(cors({ origin: true, exposedHeaders: ['X-Request-Id'] }));
+  // A fixed `*`, not the caller's Origin echoed back: echoing sends the header
+  // only when a request has an Origin, so monitors saw it come and go. `*` is
+  // safe here because sessions are bearer tokens, never cookies.
+  app.use(cors({ origin: '*', exposedHeaders: ['X-Request-Id'] }));
   app.use(express.json({ limit: '100kb' }));
 
   // API docs

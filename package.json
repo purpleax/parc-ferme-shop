@@ -20,6 +20,6 @@
     "schema-abuse": "node scripts/schema-abuse.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "concurrently": "^10.1.0"
   }
 }

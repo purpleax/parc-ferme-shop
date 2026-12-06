@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { config } from './config.js';
+import { hashPasswordSync } from './password.js';
 import type { Db } from './db.js';
 
 export const DEMO_ACCOUNTS = {
@@ -149,7 +149,7 @@ export function seedDatabase(db: Db) {
     );
   });
 
-  const hash = (pw: string) => bcrypt.hashSync(pw, 10);
+  const hash = (pw: string) => hashPasswordSync(pw);
   const insertUser = db.prepare(
     "INSERT INTO users (email, password_hash, name, role, created_at) VALUES (?, ?, ?, ?, datetime('now', ?))"
   );

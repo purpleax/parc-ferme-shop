@@ -4,8 +4,11 @@ import { db } from '../db.js';
 import { conflict, notFound } from '../errors.js';
 import { parse, requireAdmin } from '../middleware.js';
 import { mapProduct, PRODUCT_SELECT, slugify, type ProductRow } from './helpers.js';
-import { mapOrder } from './orders.js';
+import { mapOrder, mapOrdersWithDetails } from './orders.js';
 import { seedDatabase } from '../seed.js';
+
+// How many of a customer's most recent orders the admin customer view returns.
+const CUSTOMER_ORDERS_LIMIT = 100;
 
 const router = Router();
 router.use(requireAdmin);
@@ -234,12 +237,13 @@ router.get('/customers/:id', (req, res) => {
     .prepare("SELECT id, email, name, created_at FROM users WHERE id = ? AND role = 'customer'")
     .get(id) as { id: number; email: string; name: string; created_at: string } | undefined;
   if (!user) throw notFound('Customer');
+  // Most recent orders only: a shared demo account can hold tens of thousands.
   const orders = db
-    .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC')
-    .all(id) as Parameters<typeof mapOrder>[0][];
+    .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?')
+    .all(id, CUSTOMER_ORDERS_LIMIT) as Parameters<typeof mapOrder>[0][];
   res.json({
     customer: { id: user.id, email: user.email, name: user.name, createdAt: user.created_at },
-    orders: orders.map((o) => mapOrder(o, { includeItems: true })),
+    orders: mapOrdersWithDetails(orders),
   });
 });
 

@@ -51,8 +51,26 @@ interface OrderRow {
   created_at: string;
 }
 
-export function mapOrder(row: OrderRow, opts: { includeItems?: boolean } = {}) {
-  const base = {
+interface OrderItemRow {
+  id: number;
+  order_id: string;
+  product_id: number;
+  name: string;
+  image_seed: string;
+  price_cents: number;
+  qty: number;
+}
+
+interface PaymentRow {
+  id: string;
+  order_id: string;
+  amount_cents: number;
+  card_brand: string | null;
+  card_last4: string | null;
+}
+
+function mapOrderBase(row: OrderRow) {
+  return {
     id: row.id,
     status: row.status,
     subtotalCents: row.subtotal_cents,
@@ -69,15 +87,11 @@ export function mapOrder(row: OrderRow, opts: { includeItems?: boolean } = {}) {
     },
     createdAt: row.created_at,
   };
-  if (!opts.includeItems) return base;
-  const items = db
-    .prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id')
-    .all(row.id) as { id: number; product_id: number; name: string; image_seed: string; price_cents: number; qty: number }[];
-  const payment = db
-    .prepare("SELECT * FROM payments WHERE order_id = ? AND status = 'succeeded' ORDER BY created_at DESC LIMIT 1")
-    .get(row.id) as { id: string; amount_cents: number; card_brand: string | null; card_last4: string | null } | undefined;
+}
+
+function withDetails(row: OrderRow, items: OrderItemRow[], payment: PaymentRow | undefined) {
   return {
-    ...base,
+    ...mapOrderBase(row),
     items: items.map((i) => ({
       id: i.id,
       productId: i.product_id,
@@ -91,6 +105,49 @@ export function mapOrder(row: OrderRow, opts: { includeItems?: boolean } = {}) {
       ? { id: payment.id, amountCents: payment.amount_cents, cardBrand: payment.card_brand, cardLast4: payment.card_last4 }
       : null,
   };
+}
+
+export function mapOrder(row: OrderRow, opts: { includeItems?: boolean } = {}) {
+  if (!opts.includeItems) return mapOrderBase(row);
+  const items = db
+    .prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id')
+    .all(row.id) as OrderItemRow[];
+  const payment = db
+    .prepare("SELECT * FROM payments WHERE order_id = ? AND status = 'succeeded' ORDER BY created_at DESC LIMIT 1")
+    .get(row.id) as PaymentRow | undefined;
+  return withDetails(row, items, payment);
+}
+
+// Maps a page of orders with their items and successful payment in two queries
+// for the whole page. Calling mapOrder() per row costs two queries per order,
+// which made an account with a long history tie up the (single-threaded,
+// synchronous) database for seconds per request. Callers must bound `rows`.
+export function mapOrdersWithDetails(rows: OrderRow[]) {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const marks = ids.map(() => '?').join(', ');
+  const items = db
+    .prepare(`SELECT * FROM order_items WHERE order_id IN (${marks}) ORDER BY id`)
+    .all(...ids) as OrderItemRow[];
+  const payments = db
+    .prepare(
+      `SELECT id, order_id, amount_cents, card_brand, card_last4 FROM payments
+       WHERE order_id IN (${marks}) AND status = 'succeeded' ORDER BY created_at DESC`
+    )
+    .all(...ids) as PaymentRow[];
+
+  const itemsByOrder = new Map<string, OrderItemRow[]>();
+  for (const item of items) {
+    const list = itemsByOrder.get(item.order_id);
+    if (list) list.push(item);
+    else itemsByOrder.set(item.order_id, [item]);
+  }
+  // Newest first, so the first payment seen per order is the one to show.
+  const paymentByOrder = new Map<string, PaymentRow>();
+  for (const payment of payments) {
+    if (!paymentByOrder.has(payment.order_id)) paymentByOrder.set(payment.order_id, payment);
+  }
+  return rows.map((row) => withDetails(row, itemsByOrder.get(row.id) ?? [], paymentByOrder.get(row.id)));
 }
 
 // Origin-set outcome signal for order creation (checkout), for Fastly rules
@@ -174,12 +231,34 @@ ordersRouter.post('/', (req, res) => {
   }
 });
 
+// Order history is paginated. The seeded demo accounts are shared by every
+// traffic generator, so their histories grow without limit between resets;
+// returning all of it made each call slower as the demo ran.
+export const ORDER_PAGE_DEFAULT = 20;
+export const ORDER_PAGE_MAX = 50;
+
+const orderHistorySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(ORDER_PAGE_MAX).default(ORDER_PAGE_DEFAULT),
+});
+
 ordersRouter.get('/', (req, res) => {
   const user = req.user as AuthUser;
+  const q = parse(orderHistorySchema, req.query);
+  const total = (
+    db.prepare('SELECT COUNT(*) AS n FROM orders WHERE user_id = ?').get(user.id) as { n: number }
+  ).n;
+  // rowid breaks ties between orders placed in the same second, so pages are stable.
   const rows = db
-    .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC')
-    .all(user.id) as OrderRow[];
-  res.json({ orders: rows.map((r) => mapOrder(r, { includeItems: true })) });
+    .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?')
+    .all(user.id, q.pageSize, (q.page - 1) * q.pageSize) as OrderRow[];
+  res.json({
+    orders: mapOrdersWithDetails(rows),
+    page: q.page,
+    pageSize: q.pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / q.pageSize)),
+  });
 });
 
 ordersRouter.get('/:id', (req, res) => {

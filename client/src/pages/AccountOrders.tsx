@@ -5,18 +5,30 @@ import type { Order } from '../lib/types';
 import { formatDate, formatPrice } from '../lib/format';
 import { EmptyState, ErrorState, Spinner, StatusBadge } from '../components/ui';
 
+// Order history comes back a page at a time (newest first).
+interface OrderHistoryResponse {
+  orders: Order[];
+  page: number;
+  totalPages: number;
+}
+
 export function AccountOrders() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const load = () => {
     setError(null);
-    api<{ orders: Order[] }>('/orders')
-      .then((res) => setOrders(res.orders))
+    api<OrderHistoryResponse>(`/orders?page=${page}`)
+      .then((res) => {
+        setOrders(res.orders);
+        setTotalPages(res.totalPages ?? 1);
+      })
       .catch((err) => setError(err.message ?? 'Could not load orders'));
   };
 
-  useEffect(load, []);
+  useEffect(load, [page]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (orders === null) {
@@ -70,6 +82,27 @@ export function AccountOrders() {
           </div>
         ))}
       </div>
+      {totalPages > 1 && (
+        <nav className="mt-10 flex items-center justify-center gap-4" aria-label="Pagination">
+          <button
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1}
+            className="rounded-full bg-graphite px-5 py-2 text-sm font-medium transition hover:bg-line disabled:opacity-40"
+          >
+            Newer
+          </button>
+          <span className="text-sm text-muted">
+            Page {page} of {totalPages}
+          </span>
+          <button
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page >= totalPages}
+            className="rounded-full bg-graphite px-5 py-2 text-sm font-medium transition hover:bg-line disabled:opacity-40"
+          >
+            Older
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

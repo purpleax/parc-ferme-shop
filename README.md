@@ -148,7 +148,7 @@ Any other code is unknown (HTTP 404). Nothing is decremented — codes are reusa
 │  Tailwind v4       │  proxy  │                                 │
 └────────────────────┘         │  • requestId + security headers │
                                │  • structured request logging   │
-                               │  • JWT auth (bcrypt hashes)     │
+                               │  • JWT auth (scrypt hashes)     │
                                │  • Zod validation everywhere    │
                                │  • Swagger UI at /api/docs      │
                                └───────────────┬─────────────────┘
@@ -202,7 +202,7 @@ Design decisions that matter for a security demo:
   for demonstrating CDN cache hit ratios.
 - **Consistent error envelope:** `{ "error": { "code", "message", "details?",
   "requestId" } }` with realistic status codes (400/401/402/403/404/409).
-- **Safe by default:** parameterised SQL everywhere, bcrypt password hashes, JWT
+- **Safe by default:** parameterised SQL everywhere, scrypt password hashes, JWT
   with server-side role checks on every admin route, strict input validation,
   soft deletes, no intentional vulnerabilities.
 - **SQLite via `node:sqlite`** (Node ≥22.5): zero native dependencies, so
@@ -311,7 +311,7 @@ npm run spec      # writes server/openapi.json and server/openapi.yaml
 | `POST /api/cart/{cartId}/items` | — | Add item (stock-checked) |
 | `PATCH/DELETE /api/cart/{cartId}/items/{itemId}` | — | Update qty / remove |
 | `POST /api/orders` | JWT | Create order from cart |
-| `GET /api/orders` · `GET /api/orders/{id}` | JWT | Order history / detail (ownership enforced) |
+| `GET /api/orders` · `GET /api/orders/{id}` | JWT | Order history (paginated: `page`, `pageSize` ≤ 50; newest first) / detail (ownership enforced) |
 | `GET /api/track/{orderId}` | — | Public order tracking — status + city only, no PII (enumeration demo target) |
 | `POST /api/payments/intent` | JWT | Create mock payment intent |
 | `POST /api/payments/{id}/confirm` | JWT | Confirm with mock card (402 on decline) |
@@ -820,7 +820,7 @@ and the cacheable image endpoint are all served from that one origin.
 ## Security notes for the demo environment
 
 - Mock payments only; card data is validated then discarded (brand + last4 kept).
-- Passwords are bcrypt-hashed; JWTs are pinned to `HS256`, expire after 7 days,
+- Passwords are scrypt-hashed on the thread pool, never the event loop (older bcrypt hashes still verify and are upgraded at the next login); JWTs are pinned to `HS256`, expire after 7 days,
   and in production require a unique `JWT_SECRET` (the app refuses to boot on a
   missing/known-default secret). The seeded admin password is `ADMIN_PASSWORD`
   or randomly generated in production — never a repo default.

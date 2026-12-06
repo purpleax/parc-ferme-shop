@@ -547,8 +547,28 @@ export const openapiSpec = {
         responses: { '201': { description: 'Order created (pending_payment) (X-Order-Event: order-created)', headers: orderEventHeader, ...json({ type: 'object', properties: { order: { $ref: '#/components/schemas/Order' } } }) }, '400': errorResponse('Empty cart / stock issue (X-Order-Event: order-failed)'), '401': errorResponse('Auth required') },
       },
       get: {
-        tags: ['Orders'], summary: 'List my orders', security: [{ bearerAuth: [] }],
-        responses: { '200': { description: 'Order history' }, '401': errorResponse('Auth required') },
+        tags: ['Orders'], summary: 'List my orders (paginated, newest first)', security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+          { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 } },
+        ],
+        responses: {
+          '200': {
+            description: 'One page of order history',
+            ...json({
+              type: 'object',
+              properties: {
+                orders: { type: 'array', items: { $ref: '#/components/schemas/Order' } },
+                page: { type: 'integer' },
+                pageSize: { type: 'integer' },
+                total: { type: 'integer', description: 'All orders on the account' },
+                totalPages: { type: 'integer' },
+              },
+            }),
+          },
+          '400': errorResponse('Invalid page or pageSize'),
+          '401': errorResponse('Auth required'),
+        },
       },
     },
     '/api/orders/{id}': {

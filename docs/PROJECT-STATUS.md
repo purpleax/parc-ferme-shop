@@ -69,7 +69,7 @@ wipe + auto-seed is the norm). Verify against the live URL, e.g.
 - **server/** — Node + Express 4 + TypeScript, run with **tsx** (tsx is a runtime
   dependency, not dev — needed in the Docker image). SQLite via the **built-in
   `node:sqlite`** module (no native build; requires Node ≥ 22.5). Zod validation,
-  JWT auth (async bcrypt), `X-Request-Id` tracing, structured JSON request logging,
+  JWT auth (scrypt on the thread pool), `X-Request-Id` tracing, structured JSON request logging,
   Swagger UI at `/api/docs`. ~44 REST endpoints across 37 paths (incl. drops, gift cards, and the
   deliberately-undocumented honeypot/shadow surface). Rate limiting is handled at the
   edge by Fastly, not in the app.

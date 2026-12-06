@@ -1174,3 +1174,131 @@ describe('admin reseed (demo reset)', () => {
     for (const d of drops.body.items as { stock: number }[]) expect(d.stock).toBeLessThan(MAX_STOCK);
   });
 });
+
+describe('order history pagination (long shared-account histories)', () => {
+  let token: string;
+  const TOTAL = 53;
+
+  beforeAll(async () => {
+    const { db } = await import('../src/db.js');
+    const reg = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'History Holder', email: 'history@example.com', password: 'Passw0rd123' });
+    token = reg.body.token;
+    const userId = reg.body.user.id as number;
+
+    // Orders all placed in the same second, as a traffic generator produces them.
+    const insertOrder = db.prepare(`
+      INSERT INTO orders (id, user_id, status, subtotal_cents, shipping_cents, tax_cents, total_cents,
+        ship_name, ship_line1, ship_city, ship_postal, ship_country, created_at)
+      VALUES (?, ?, 'paid', 1000, 800, 80, 1880, 'H H', '1 Test Street', 'Testville', '12345', 'GB', '2026-01-01 00:00:00')
+    `);
+    const insertItem = db.prepare(
+      "INSERT INTO order_items (order_id, product_id, name, image_seed, price_cents, qty) VALUES (?, 1, 'Test item', '', 1000, 1)"
+    );
+    const insertPayment = db.prepare(
+      "INSERT INTO payments (id, order_id, status, amount_cents, card_brand, card_last4) VALUES (?, ?, 'succeeded', 1880, 'visa', '4242')"
+    );
+    for (let i = 0; i < TOTAL; i++) {
+      const id = `PF-HIST${String(i).padStart(2, '0')}`;
+      insertOrder.run(id, userId);
+      insertItem.run(id);
+      insertPayment.run(`pay_hist_${i}`, id);
+    }
+  });
+
+  const history = (query = '') =>
+    request(app).get(`/api/orders${query}`).set('Authorization', `Bearer ${token}`);
+
+  it('returns the first page by default with totals', async () => {
+    const res = await history();
+    expect(res.status).toBe(200);
+    expect(res.body.orders).toHaveLength(20);
+    expect(res.body).toMatchObject({ page: 1, pageSize: 20, total: TOTAL, totalPages: 3 });
+  });
+
+  it('includes each order’s items and payment', async () => {
+    const res = await history('?pageSize=5');
+    for (const order of res.body.orders) {
+      expect(order.items).toHaveLength(1);
+      expect(order.items[0]).toMatchObject({ name: 'Test item', qty: 1, lineTotalCents: 1000 });
+      expect(order.payment).toMatchObject({ amountCents: 1880, cardBrand: 'visa', cardLast4: '4242' });
+    }
+  });
+
+  it('pages through every order exactly once, newest first', async () => {
+    const seen: string[] = [];
+    for (let page = 1; page <= 3; page++) {
+      const res = await history(`?page=${page}`);
+      seen.push(...res.body.orders.map((o: { id: string }) => o.id));
+    }
+    expect(seen).toHaveLength(TOTAL);
+    expect(new Set(seen).size).toBe(TOTAL);
+    expect(seen[0]).toBe(`PF-HIST${TOTAL - 1}`); // last inserted comes first
+    const beyond = await history('?page=4');
+    expect(beyond.body.orders).toHaveLength(0);
+  });
+
+  it('caps the page size', async () => {
+    expect((await history('?pageSize=50')).body.orders).toHaveLength(50);
+    expect((await history('?pageSize=51')).status).toBe(400);
+    expect((await history('?page=0')).status).toBe(400);
+  });
+
+  it('limits the admin customer view to the most recent orders', async () => {
+    const { db } = await import('../src/db.js');
+    const user = db.prepare("SELECT id FROM users WHERE email = 'history@example.com'").get() as { id: number };
+    const res = await request(app)
+      .get(`/api/admin/customers/${user.id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.orders).toHaveLength(TOTAL); // under the 100-order cap
+    expect(res.body.orders[0].items).toHaveLength(1);
+  });
+});
+
+describe('password hashing (off the event loop)', () => {
+  const storedHash = async (email: string) => {
+    const { db } = await import('../src/db.js');
+    return (db.prepare('SELECT password_hash FROM users WHERE email = ?').get(email) as { password_hash: string })
+      .password_hash;
+  };
+
+  it('stores new and seeded passwords as scrypt', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Scrypt User', email: 'scrypt@example.com', password: 'Passw0rd123' });
+    expect(await storedHash('scrypt@example.com')).toMatch(/^scrypt\$16384\$8\$1\$/);
+    expect(await storedHash('noah@demo.dev')).toMatch(/^scrypt\$/);
+  });
+
+  it('rejects a wrong password and accepts the right one', async () => {
+    const login = (password: string) =>
+      request(app).post('/api/auth/login').send({ email: 'scrypt@example.com', password });
+    expect((await login('Passw0rd124')).status).toBe(401);
+    expect((await login('Passw0rd123')).status).toBe(200);
+  });
+
+  it('still accepts a bcrypt hash from before the change and upgrades it on login', async () => {
+    const { db } = await import('../src/db.js');
+    const bcrypt = (await import('bcryptjs')).default;
+    const legacy = bcrypt.hashSync('Legacy123pw', 4);
+    db.prepare("INSERT INTO users (email, password_hash, name, role) VALUES ('legacy@example.com', ?, 'Legacy User', 'customer')").run(legacy);
+
+    const login = (password: string) =>
+      request(app).post('/api/auth/login').send({ email: 'legacy@example.com', password });
+
+    expect((await login('wrong-password1')).status).toBe(401);
+    expect(await storedHash('legacy@example.com')).toBe(legacy); // a failed login changes nothing
+
+    expect((await login('Legacy123pw')).status).toBe(200);
+    expect(await storedHash('legacy@example.com')).toMatch(/^scrypt\$/);
+    expect((await login('Legacy123pw')).status).toBe(200); // and the upgraded hash verifies
+  });
+
+  it('does not verify a malformed or over-cost stored hash', async () => {
+    const { verifyPassword } = await import('../src/password.js');
+    expect(await verifyPassword('x', 'scrypt$16384$8$1$$')).toBe(false);
+    expect(await verifyPassword('x', 'scrypt$1048576$8$1$c2FsdA$' + 'A'.repeat(43))).toBe(false);
+  });
+});

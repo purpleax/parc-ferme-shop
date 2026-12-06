@@ -78,9 +78,17 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
 - **`middleware.ts`** owns auth (`signToken`/`requireAuth`/`requireAdmin`), Zod validation
   (`parse(schema, data)` throws `ApiError` 400 with field details), cache-control, the
   logger, and `asyncHandler` (Express 4 does not forward async rejections — async routes
-  must be wrapped; the bcrypt-using auth routes and payment-confirm are async). There is
+  must be wrapped; the password-hashing auth routes and payment-confirm are async). There is
   **no app-level rate limiting**
   — that is handled at the Fastly edge.
+- **`password.ts`** hashes with scrypt (`node:crypto`, runs on the libuv thread pool, at most
+  `PASSWORD_HASH_CONCURRENCY` = 2 at once so file serving keeps its threads). Never hash on
+  the event loop — bcryptjs did, and a login flood stalled every other request. Old bcrypt
+  hashes still verify and are rewritten as scrypt on the next successful login.
+- **Unbounded lists stall the origin**: the DB is synchronous and the seeded demo accounts
+  are shared by every traffic generator, so their data grows without limit between resets.
+  `GET /api/orders` is paginated (`page`, `pageSize` ≤ 50) and loads items/payments for the
+  whole page via `mapOrdersWithDetails`; keep new per-user lists bounded the same way.
 - **Routes** (`routes/`): `auth` (register/login/me + password reset via
   `forgot-password`/`reset-password`; single-use hashed tokens in
   `password_reset_tokens`, 30-min expiry, no email — the link is logged, or

@@ -217,7 +217,12 @@ function migrate(db: Db) {
 
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+    -- Serves paginated order history (newest first) straight from the index.
+    CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders(user_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+    -- Every order view looks up its payment; without this each lookup scans
+    -- the whole payments table, which grows with every checkout.
+    CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id);
     CREATE INDEX IF NOT EXISTS idx_reset_tokens_user ON password_reset_tokens(user_id);
     CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
   `);

@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { db } from '../db.js';
 import { badRequest, conflict, invalidCredentials, notFound } from '../errors.js';
 import { asyncHandler, parse, requireAuth, signToken } from '../middleware.js';
+import { hashPassword, needsRehash, verifyPassword } from '../password.js';
 import type { AuthUser } from '../types.js';
 import type { Response } from 'express';
 
@@ -77,16 +77,17 @@ function authEvent(res: Response, event: string) {
 
 const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
 
-// bcrypt work is async on purpose: a sync hash/compare blocks the event loop
-// for the better part of 100ms, which serializes the whole origin under the
-// login/registration floods this app exists to demonstrate.
+// Password hashing runs on the thread pool (see password.ts), never on the
+// event loop: a main-thread hash or compare takes tens of ms, which serializes
+// the whole origin under the login/registration floods this app exists to
+// demonstrate.
 router.post('/register', asyncHandler(async (req, res) => {
   try {
     const body = parse(registerSchema, req.body);
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(body.email);
     if (existing) throw conflict('EMAIL_TAKEN', 'An account with this email already exists');
 
-    const hash = await bcrypt.hash(body.password, 10);
+    const hash = await hashPassword(body.password);
     let result;
     try {
       result = db
@@ -115,8 +116,17 @@ router.post('/login', asyncHandler(async (req, res) => {
   try {
     const body = parse(loginSchema, req.body);
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(body.email) as UserRow | undefined;
-    if (!user || !(await bcrypt.compare(body.password, user.password_hash))) {
+    if (!user || !(await verifyPassword(body.password, user.password_hash))) {
       throw invalidCredentials();
+    }
+    // Accounts created before the move to scrypt still hold a bcrypt hash, which
+    // can only be checked on the main thread. Replace it now that the password
+    // is known. The WHERE guards against overwriting a concurrent password reset.
+    if (needsRehash(user.password_hash)) {
+      const upgraded = await hashPassword(body.password);
+      db.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?').run(
+        upgraded, user.id, user.password_hash
+      );
     }
     const token = signToken({ id: user.id, email: user.email, name: user.name, role: user.role });
     authEvent(res, 'login-success');
@@ -182,7 +192,7 @@ router.post('/reset-password', asyncHandler(async (req, res) => {
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id) as UserRow | undefined;
     if (!user) throw badRequest('This password reset link is invalid or has expired.');
 
-    const hash = await bcrypt.hash(body.password, 10);
+    const hash = await hashPassword(body.password);
     db.transaction(() => {
       db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
       db.prepare("UPDATE password_reset_tokens SET used_at = datetime('now') WHERE id = ?").run(row.id);

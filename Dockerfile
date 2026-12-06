@@ -1,6 +1,6 @@
 # Parc Fermé demo store — single-container build.
 # Stage 1: build the React frontend.
-FROM node:24-bookworm-slim AS client-build
+FROM node:26-bookworm-slim AS client-build
 WORKDIR /app/client
 COPY client/package*.json ./
 RUN npm ci
@@ -25,7 +25,7 @@ RUN if [ -n "$VITE_FASTLY_ACSD_FILE" ]; then export VITE_FASTLY_ACSD_FILE="$VITE
 
 # Stage 2: runtime — Express API serving the built frontend.
 # node:sqlite is built into Node 22.5+, so no native compilation is needed.
-FROM node:24-bookworm-slim
+FROM node:26-bookworm-slim
 # Apply Debian security updates published since the base image was last rebuilt.
 RUN apt-get update \
     && apt-get upgrade -y \

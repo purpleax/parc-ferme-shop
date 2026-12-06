@@ -1433,3 +1433,60 @@ describe('sessions end when the account changes', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('requests the server cannot read', () => {
+  it('answers an oversized body with 413, not 500', async () => {
+    const res = await request(app)
+      .post('/api/contact')
+      .send({ name: 'Big', email: 'big@example.com', message: 'x'.repeat(150 * 1024) });
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
+  it('answers an unknown content encoding with 415', async () => {
+    const encoded = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'made-up')
+      .send('{"email":"ava@demo.dev","password":"x"}');
+    expect(encoded.status).toBe(415);
+    expect(encoded.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+  });
+
+  it('answers a malformed %-escape in the URL with 400', async () => {
+    const res = await request(app).get('/api/products/%E0%A4%A');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+  });
+
+  it('gives those answers a request id and security headers, and logs them', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')));
+    try {
+      const res = await request(app)
+        .post('/api/newsletter')
+        .set('Content-Type', 'application/json')
+        .send('{"email": ');
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_JSON');
+      // The body parser used to run before the id was assigned.
+      expect(res.headers['x-request-id']).toBeTruthy();
+      expect(res.body.error.requestId).toBe(res.headers['x-request-id']);
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      await vi.waitFor(() => expect(lines.some((l) => l.includes('400') && l.includes('/api/newsletter'))).toBe(true));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('does not print a stack trace for them', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await request(app).post('/api/contact').send({ message: 'x'.repeat(150 * 1024) });
+      await request(app).get('/api/products/%E0%A4%A');
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+});

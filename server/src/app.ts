@@ -32,11 +32,14 @@ export function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // behind CDN/WAF in demos
 
+  // Request id, security headers and the logger come before the body parser:
+  // a body it rejects (too large, bad JSON, unknown encoding) is answered by
+  // the error handler, and that answer still needs an id and a log line.
+  app.use(requestId);
+  app.use(requestLogger);
+  app.use(attachUser);
   app.use(cors({ origin: true, exposedHeaders: ['X-Request-Id'] }));
   app.use(express.json({ limit: '100kb' }));
-  app.use(requestId);
-  app.use(attachUser);
-  app.use(requestLogger);
 
   // API docs
   app.get('/api/openapi.json', (_req, res) => res.json(openapiSpec));

@@ -65,11 +65,15 @@ do require a running server (`API_URL` env overrides the base URL).
 
 **Server (`server/src/`)** — Express 4 + TypeScript, run directly with **tsx** (no build
 step). Request pipeline in `app.ts`: `requestId` (adds `X-Request-Id` + security headers)
-→ `attachUser` (decodes JWT if present) → `requestLogger` (JSON line per `/api` request to
-console + `logs/api.log`) → `apiCacheControl` (no-store on per-user/mutating responses)
-→ routers → `apiNotFound` → static
+→ `requestLogger` (JSON line per `/api` request to console + `logs/api.log`) → `attachUser`
+(checks the JWT against its account) → `cors` → `express.json` → `apiCacheControl`
+(no-store on per-user/mutating responses) → routers → `apiNotFound` → static
 client (`client/dist` if present) → `errorHandler`. All errors flow through `ApiError`
 (`errors.ts`) into one envelope: `{ error: { code, message, details?, requestId } }`.
+The body parser sits **after** the id and the logger on purpose: a body it rejects still
+gets a request id and a log line. `errorHandler` answers any error carrying a 4xx status
+(oversized body → 413, unknown `Content-Encoding` → 415, malformed `%`-escape → 400) with
+that status and no stack trace; only genuine faults are 500.
 
 - **`db.ts`** wraps `node:sqlite`'s `DatabaseSync` in a thin `Db` class with a
   better-sqlite3-style `.prepare()/.transaction()` API and runs the schema migration on

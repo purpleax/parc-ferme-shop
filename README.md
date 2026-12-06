@@ -204,7 +204,10 @@ Design decisions that matter for a security demo:
   fallback) — all with `Cache-Control: public, max-age=86400, immutable`, ideal
   for demonstrating CDN cache hit ratios.
 - **Consistent error envelope:** `{ "error": { "code", "message", "details?",
-  "requestId" } }` with realistic status codes (400/401/402/403/404/409).
+  "requestId" } }` with realistic status codes (400/401/402/403/404/409). A
+  request the server can't read gets the same envelope: 400 for malformed JSON
+  or a bad `%`-escape, 413 for a body over 100 kB, 415 for an unknown
+  `Content-Encoding`. A 500 means a real fault.
 - **Safe by default:** parameterised SQL everywhere, scrypt password hashes, JWT
   with server-side role checks on every admin route, strict input validation,
   soft deletes, no intentional vulnerabilities.

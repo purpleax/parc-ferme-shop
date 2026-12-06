@@ -189,6 +189,22 @@ export function apiNotFound(req: Request, res: Response) {
   });
 }
 
+const CLIENT_ERRORS: Record<number, { code: string; message: string }> = {
+  400: { code: 'BAD_REQUEST', message: 'The request could not be read' },
+  404: { code: 'NOT_FOUND', message: 'Resource not found' },
+  413: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' },
+  415: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Request body encoding is not supported' },
+};
+
+function clientErrorFor(err: unknown): { status: number; code: string; message: string } | null {
+  if (typeof err !== 'object' || err === null) return null;
+  const { status, statusCode } = err as { status?: unknown; statusCode?: unknown };
+  const code = typeof status === 'number' ? status : statusCode;
+  if (typeof code !== 'number' || !Number.isInteger(code) || code < 400 || code > 499) return null;
+  // Fixed wording per status: the library's own message can quote the request.
+  return { status: code, ...(CLIENT_ERRORS[code] ?? CLIENT_ERRORS[400]) };
+}
+
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof ApiError) {
     res.status(err.status).json({
@@ -199,6 +215,19 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   if (err instanceof SyntaxError && 'body' in err) {
     res.status(400).json({
       error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON', requestId: req.id },
+    });
+    return;
+  }
+  // Express and its body parser report a request they cannot read as an error
+  // carrying a 4xx status: body over the size limit, an unknown
+  // Content-Encoding or charset, a malformed %-escape in the URL. Those are
+  // the caller's mistake, so answer with that status. They used to fall
+  // through to the 500 below, each one printing a stack trace — a cheap way
+  // for anyone to fill the log and make the origin look broken.
+  const clientError = clientErrorFor(err);
+  if (clientError) {
+    res.status(clientError.status).json({
+      error: { code: clientError.code, message: clientError.message, requestId: req.id },
     });
     return;
   }

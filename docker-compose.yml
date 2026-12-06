@@ -2,6 +2,9 @@ services:
   store:
     build:
       context: .
+      # Always check for a newer node:24-bookworm-slim base image (latest Node
+      # patch release + OS fixes) instead of reusing the locally cached one.
+      pull: true
       args:
         # Optional: activate Fastly Bot Management embedded challenges by setting
         # the challenge script filename you chose (the prefix is built in). Baked

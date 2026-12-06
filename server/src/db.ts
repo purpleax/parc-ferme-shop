@@ -61,6 +61,8 @@ function migrate(db: Db) {
       password_hash TEXT NOT NULL,
       name TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer','admin')),
+      -- Tokens carry this value; changing it signs the account out everywhere.
+      token_version INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -233,6 +235,7 @@ function migrate(db: Db) {
   for (const alter of [
     'ALTER TABLE products ADD COLUMN drop_at TEXT',
     'ALTER TABLE products ADD COLUMN drop_per_customer INTEGER',
+    'ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0',
   ]) {
     try {
       db.exec(alter);

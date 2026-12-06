@@ -109,6 +109,17 @@ function slugify(name: string): string {
 }
 
 export function seedDatabase(db: Db) {
+  // Seeded accounts come back with the same id and email, so their sign-in
+  // tokens would match again. Carry each one's token_version across the wipe:
+  // the admin who pressed "Reset demo data" stays signed in, and a session
+  // that a password reset signed out stays signed out. Every other account is
+  // deleted, and its tokens die with it (see signToken in middleware.ts).
+  const tokenVersions = new Map<string, number>();
+  for (const row of db.prepare('SELECT email, token_version FROM users').all() as { email: string; token_version: number }[]) {
+    tokenVersions.set(row.email, row.token_version);
+  }
+  const versionOf = (email: string) => tokenVersions.get(email) ?? 0;
+
   const wipe = db.transaction(() => {
     db.exec(`
       DELETE FROM payments; DELETE FROM order_items; DELETE FROM orders;
@@ -151,11 +162,11 @@ export function seedDatabase(db: Db) {
 
   const hash = (pw: string) => hashPasswordSync(pw);
   const insertUser = db.prepare(
-    "INSERT INTO users (email, password_hash, name, role, created_at) VALUES (?, ?, ?, ?, datetime('now', ?))"
+    "INSERT INTO users (email, password_hash, name, role, created_at, token_version) VALUES (?, ?, ?, ?, datetime('now', ?), ?)"
   );
-  insertUser.run(DEMO_ACCOUNTS.admin.email, hash(resolveAdminPassword()), DEMO_ACCOUNTS.admin.name, 'admin', '-90 days');
+  insertUser.run(DEMO_ACCOUNTS.admin.email, hash(resolveAdminPassword()), DEMO_ACCOUNTS.admin.name, 'admin', '-90 days', versionOf(DEMO_ACCOUNTS.admin.email));
   const avaId = Number(
-    insertUser.run(DEMO_ACCOUNTS.customer.email, hash(DEMO_ACCOUNTS.customer.password), DEMO_ACCOUNTS.customer.name, 'customer', '-45 days').lastInsertRowid
+    insertUser.run(DEMO_ACCOUNTS.customer.email, hash(DEMO_ACCOUNTS.customer.password), DEMO_ACCOUNTS.customer.name, 'customer', '-45 days', versionOf(DEMO_ACCOUNTS.customer.email)).lastInsertRowid
   );
   const extraCustomers = [
     ['noah@demo.dev', 'Noah Okafor', '-38 days'],
@@ -163,7 +174,7 @@ export function seedDatabase(db: Db) {
     ['lucas@demo.dev', 'Lucas Romero', '-9 days'],
   ] as const;
   const extraIds = extraCustomers.map(([email, name, ago]) =>
-    Number(insertUser.run(email, hash('Customer123!'), name, 'customer', ago).lastInsertRowid)
+    Number(insertUser.run(email, hash('Customer123!'), name, 'customer', ago, versionOf(email)).lastInsertRowid)
   );
 
   // Seed historical orders so order history / admin views aren't empty.

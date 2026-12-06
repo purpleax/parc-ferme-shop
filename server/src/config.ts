@@ -43,6 +43,8 @@ export const config = {
   jwtExpiresIn: '7d' as const,
   dbPath: process.env.DATABASE_PATH ?? path.join(__dirname, '..', 'data', 'store.db'),
   logFile: process.env.LOG_FILE ?? path.join(__dirname, '..', 'logs', 'api.log'),
+  // The request log is rotated at this size, keeping one previous file.
+  logMaxBytes: Math.max(1024 * 1024, Number(process.env.LOG_MAX_BYTES) || 50 * 1024 * 1024),
   photosDir: process.env.PHOTOS_DIR ?? path.join(__dirname, '..', 'public', 'products'),
   championsDir: process.env.CHAMPIONS_DIR ?? path.join(__dirname, '..', 'public', 'champions'),
   clientDist: path.join(__dirname, '..', '..', 'client', 'dist'),

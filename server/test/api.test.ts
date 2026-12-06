@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 
@@ -1300,5 +1300,136 @@ describe('password hashing (off the event loop)', () => {
     const { verifyPassword } = await import('../src/password.js');
     expect(await verifyPassword('x', 'scrypt$16384$8$1$$')).toBe(false);
     expect(await verifyPassword('x', 'scrypt$1048576$8$1$c2FsdA$' + 'A'.repeat(43))).toBe(false);
+  });
+});
+
+describe('request log', () => {
+  it('logs requests that succeed, not only the ones that fail', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...args) => void lines.push(args.join(' ')));
+    try {
+      await request(app).get('/api/products?pageSize=1'); // answered inside a mounted router
+      await request(app).get('/api/health');
+      await request(app).get('/api/no-such-route');
+      await vi.waitFor(() => {
+        expect(lines.some((l) => l.includes('200') && l.includes('/api/products?pageSize=1'))).toBe(true);
+        expect(lines.some((l) => l.includes('200') && l.includes('/api/health'))).toBe(true);
+        expect(lines.some((l) => l.includes('404') && l.includes('/api/no-such-route'))).toBe(true);
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+// A reseed here too, so this block also stays after everything that needs the
+// accounts created earlier in the file.
+describe('sessions end when the account changes', () => {
+  const me = (token: string) => request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
+  const register = async (email: string) => {
+    const res = await request(app).post('/api/auth/register').send({ name: 'Session Test', email, password: 'Passw0rd123' });
+    expect(res.status).toBe(201);
+    return { token: res.body.token as string, id: res.body.user.id as number };
+  };
+  const reseed = async () => {
+    const { db } = await import('../src/db.js');
+    const { seedDatabase } = await import('../src/seed.js');
+    seedDatabase(db);
+  };
+  const signWithServerSecret = async (claims: object) => {
+    const jwt = (await import('jsonwebtoken')).default;
+    const { config } = await import('../src/config.js');
+    return jwt.sign(claims, config.jwtSecret, { algorithm: 'HS256', expiresIn: '1h' });
+  };
+
+  it('a password reset signs out every session opened with the old password', async () => {
+    const email = 'session-reset@resettest.dev';
+    const { token: before } = await register(email);
+    expect((await me(before)).status).toBe(200);
+
+    const forgot = await request(app).post('/api/auth/forgot-password').send({ email });
+    const reset = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: forgot.body.resetToken, password: 'NewPassw0rd456' });
+    expect(reset.status).toBe(200);
+
+    expect((await me(before)).status).toBe(401);
+    const orders = await request(app).get('/api/orders').set('Authorization', `Bearer ${before}`);
+    expect(orders.status).toBe(401);
+
+    const login = await request(app).post('/api/auth/login').send({ email, password: 'NewPassw0rd456' });
+    expect((await me(login.body.token)).status).toBe(200);
+  });
+
+  it('a demo reset ends sessions for the accounts it deletes', async () => {
+    const { token } = await register('gone-after-reset@example.com');
+    expect((await me(token)).status).toBe(200);
+    await reseed();
+    expect((await me(token)).status).toBe(401);
+  });
+
+  it('a token does not carry over to whoever is given the same id next', async () => {
+    const first = await register('first-holder@example.com');
+    await reseed();
+    const second = await register('second-holder@example.com');
+    expect(second.id).toBe(first.id); // ids restart after a reset: the case that matters
+
+    expect((await me(first.token)).status).toBe(401);
+    const asSecond = await me(second.token);
+    expect(asSecond.status).toBe(200);
+    expect(asSecond.body.user.email).toBe('second-holder@example.com');
+  });
+
+  it('nor to the same email registered again on the same id', async () => {
+    await reseed(); // clear the account the previous test left on that id
+    const first = await register('same-email@example.com');
+    await reseed();
+    const second = await register('same-email@example.com');
+    expect(second.id).toBe(first.id);
+    expect((await me(first.token)).status).toBe(401);
+    expect((await me(second.token)).status).toBe(200);
+  });
+
+  it('seeded accounts stay signed in across a demo reset, unless they were signed out', async () => {
+    const login = async (email: string) =>
+      (await request(app).post('/api/auth/login').send({ email, password: 'Customer123!' })).body.token as string;
+    const noah = await login('noah@demo.dev');
+    const imani = await login('imani@demo.dev');
+
+    // What a password reset does to the row, without needing the emailed link.
+    const { db } = await import('../src/db.js');
+    db.prepare("UPDATE users SET token_version = token_version + 1 WHERE email = 'imani@demo.dev'").run();
+    expect((await me(imani)).status).toBe(401);
+
+    await reseed();
+    expect((await me(noah)).status).toBe(200);
+    expect((await me(imani)).status).toBe(401); // the reset did not undo the sign-out
+    expect((await me(await login('imani@demo.dev'))).status).toBe(200);
+  });
+
+  it('accepts tokens issued before versions existed, for accounts that were never signed out', async () => {
+    const { db } = await import('../src/db.js');
+    const noah = db.prepare("SELECT id, email, name, role FROM users WHERE email = 'noah@demo.dev'").get() as {
+      id: number; email: string; name: string; role: string;
+    };
+    const old = await signWithServerSecret({ sub: String(noah.id), email: noah.email, name: noah.name, role: noah.role });
+    expect((await me(old)).status).toBe(200);
+
+    // ...but not for an account whose version has moved on.
+    const fresh = await register('versioned@example.com');
+    const unversioned = await signWithServerSecret({ sub: String(fresh.id), email: 'versioned@example.com', name: 'x', role: 'customer' });
+    expect((await me(unversioned)).status).toBe(401);
+  });
+
+  it('takes the role from the account, not from the token', async () => {
+    const { db } = await import('../src/db.js');
+    const noah = db.prepare("SELECT id, email, token_version FROM users WHERE email = 'noah@demo.dev'").get() as {
+      id: number; email: string; token_version: number;
+    };
+    const claimsAdmin = await signWithServerSecret({
+      sub: String(noah.id), email: noah.email, name: 'Noah', role: 'admin', ver: noah.token_version,
+    });
+    const res = await request(app).get('/api/admin/stats').set('Authorization', `Bearer ${claimsAdmin}`);
+    expect(res.status).toBe(403);
   });
 });

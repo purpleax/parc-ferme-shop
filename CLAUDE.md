@@ -75,6 +75,18 @@ client (`client/dist` if present) → `errorHandler`. All errors flow through `A
   better-sqlite3-style `.prepare()/.transaction()` API and runs the schema migration on
   import. Rows are typed at call sites (statements return loose types). Money is stored as
   integer cents everywhere.
+- **Sessions are checked against the database.** A JWT carries the account's
+  `users.token_version` (`ver` claim); `attachUser` accepts it only if the row still exists
+  with the same email and version, and takes name/role from the row. Seeded accounts are
+  version 0 and keep their version across a reseed (`seedDatabase` reads it before the
+  wipe); registrations start at a random version, because a reseed restarts user ids; a
+  password reset adds 1. Change `token_version` to sign an account out — never trust a
+  token's claims on their own.
+- **Request log** (`requestLog.ts`): every `/api` request, one console line + one JSON line
+  in `logs/api.log`, rotated to `api.log.1` at `LOG_MAX_BYTES` (50 MB). The logger tests
+  `req.originalUrl`, not `req.path` — inside a mounted router `req.path` has no `/api`
+  prefix, which once meant only failed requests were logged. File logging is off for the
+  in-memory test DB.
 - **`middleware.ts`** owns auth (`signToken`/`requireAuth`/`requireAdmin`), Zod validation
   (`parse(schema, data)` throws `ApiError` 400 with field details), cache-control, the
   logger, and `asyncHandler` (Express 4 does not forward async rejections — async routes

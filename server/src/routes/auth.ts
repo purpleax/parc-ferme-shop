@@ -48,6 +48,7 @@ interface UserRow {
   password_hash: string;
   name: string;
   role: 'customer' | 'admin';
+  token_version: number;
   created_at: string;
 }
 
@@ -90,9 +91,11 @@ router.post('/register', asyncHandler(async (req, res) => {
     const hash = await hashPassword(body.password);
     let result;
     try {
+      // A random starting version: after a demo reset this row's id can be
+      // reused, and a token from the previous holder must not match it.
       result = db
-        .prepare("INSERT INTO users (email, password_hash, name, role) VALUES (?, ?, ?, 'customer')")
-        .run(body.email, hash, body.name);
+        .prepare("INSERT INTO users (email, password_hash, name, role, token_version) VALUES (?, ?, ?, 'customer', ?)")
+        .run(body.email, hash, body.name, crypto.randomInt(1, 2 ** 31 - 1));
     } catch (err) {
       // Two near-simultaneous registrations can both pass the SELECT above;
       // the UNIQUE index is the real arbiter, so map its violation to the
@@ -103,7 +106,7 @@ router.post('/register', asyncHandler(async (req, res) => {
       throw err;
     }
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(result.lastInsertRowid) as UserRow;
-    const token = signToken({ id: user.id, email: user.email, name: user.name, role: user.role });
+    const token = signToken({ id: user.id, email: user.email, name: user.name, role: user.role }, user.token_version);
     authEvent(res, 'register-success');
     res.status(201).json({ token, user: publicUser(user) });
   } catch (err) {
@@ -128,7 +131,7 @@ router.post('/login', asyncHandler(async (req, res) => {
         upgraded, user.id, user.password_hash
       );
     }
-    const token = signToken({ id: user.id, email: user.email, name: user.name, role: user.role });
+    const token = signToken({ id: user.id, email: user.email, name: user.name, role: user.role }, user.token_version);
     authEvent(res, 'login-success');
     res.json({ token, user: publicUser(user) });
   } catch (err) {
@@ -194,7 +197,8 @@ router.post('/reset-password', asyncHandler(async (req, res) => {
 
     const hash = await hashPassword(body.password);
     db.transaction(() => {
-      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
+      // Bumping the version signs out every session opened with the old password.
+      db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(hash, user.id);
       db.prepare("UPDATE password_reset_tokens SET used_at = datetime('now') WHERE id = ?").run(row.id);
     })();
 

@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { z, ZodSchema } from 'zod';
 import { config } from './config.js';
+import { db } from './db.js';
 import { ApiError, badRequest, forbidden, unauthorized } from './errors.js';
+import { createRotatingLog, type RotatingLog } from './requestLog.js';
 import type { AuthUser } from './types.js';
 
 // ---------- Request ID + security headers ----------
@@ -25,20 +25,22 @@ export function requestId(req: Request, res: Response, next: NextFunction) {
 
 // ---------- Structured request logging ----------
 
-let logStream: fs.WriteStream | null = null;
-function getLogStream(): fs.WriteStream | null {
+let requestLog: RotatingLog | null = null;
+function getRequestLog(): RotatingLog | null {
   if (config.dbPath === ':memory:') return null; // tests
-  if (!logStream) {
-    fs.mkdirSync(path.dirname(config.logFile), { recursive: true });
-    logStream = fs.createWriteStream(config.logFile, { flags: 'a' });
-  }
-  return logStream;
+  if (!requestLog) requestLog = createRotatingLog(config.logFile, config.logMaxBytes);
+  return requestLog;
 }
 
 export function requestLogger(req: Request, res: Response, next: NextFunction) {
   const start = process.hrtime.bigint();
   res.on('finish', () => {
-    if (!req.path.startsWith('/api')) return;
+    // originalUrl, not req.path: inside a mounted router Express strips the
+    // mount point from req.url and only restores it when the router passes
+    // control on. A route that answers directly therefore finishes with
+    // req.path === '/products', and testing that for '/api' logged nothing
+    // but errors.
+    if (!req.originalUrl.startsWith('/api')) return;
     const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
     const entry = {
       ts: new Date().toISOString(),
@@ -58,20 +60,43 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     console.log(
       `\x1b[2m${entry.ts}\x1b[0m \x1b[${color}m${entry.status}\x1b[0m ${entry.method.padEnd(6)} ${entry.path} \x1b[2m${entry.durationMs}ms req=${entry.requestId.slice(0, 8)} user=${entry.userId ?? '-'}\x1b[0m`
     );
-    getLogStream()?.write(JSON.stringify(entry) + '\n');
+    getRequestLog()?.write(JSON.stringify(entry) + '\n');
   });
   next();
 }
 
 // ---------- Auth ----------
 
-export function signToken(user: AuthUser): string {
+// A token is only as good as the account it names. A valid signature alone
+// used to be enough for seven days, which meant:
+//   - a password reset did not sign anyone out, so a stolen token outlived it;
+//   - a demo reset wipes the users table and restarts its ids, so a token for
+//     a deleted account became a token for whoever registered into that id.
+// So every token carries the account's `token_version`, and each request
+// checks the account still exists, still has that email, and is still on that
+// version. Name and role come from the database, not from the token.
+//
+// token_version: 0 for seeded accounts (kept across a demo reset, so the admin
+// who presses "Reset demo data" stays signed in), a random value for each
+// registration, and +1 on every password reset.
+export function signToken(user: AuthUser, tokenVersion: number): string {
   return jwt.sign(
-    { sub: String(user.id), email: user.email, name: user.name, role: user.role },
+    { sub: String(user.id), email: user.email, name: user.name, role: user.role, ver: tokenVersion },
     config.jwtSecret,
     { expiresIn: config.jwtExpiresIn, algorithm: config.jwtAlgorithm }
   );
 }
+
+interface SessionUserRow {
+  id: number;
+  email: string;
+  name: string;
+  role: 'customer' | 'admin';
+  token_version: number;
+}
+
+// Prepared once: this runs on every authenticated request.
+const findSessionUser = db.prepare('SELECT id, email, name, role, token_version FROM users WHERE id = ?');
 
 function parseToken(req: Request): AuthUser | null {
   const header = req.headers.authorization;
@@ -80,12 +105,14 @@ function parseToken(req: Request): AuthUser | null {
     const payload = jwt.verify(header.slice(7), config.jwtSecret, {
       algorithms: [config.jwtAlgorithm],
     }) as jwt.JwtPayload;
-    return {
-      id: Number(payload.sub),
-      email: String(payload.email),
-      name: String(payload.name),
-      role: payload.role === 'admin' ? 'admin' : 'customer',
-    };
+    const id = Number(payload.sub);
+    if (!Number.isInteger(id)) return null;
+    const row = findSessionUser.get(id) as SessionUserRow | undefined;
+    if (!row || row.email !== payload.email) return null;
+    // Tokens issued before versions existed carry none; they match version 0,
+    // so deploying this signs nobody out.
+    if (row.token_version !== (payload.ver ?? 0)) return null;
+    return { id: row.id, email: row.email, name: row.name, role: row.role };
   } catch {
     return null;
   }

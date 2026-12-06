@@ -171,6 +171,9 @@ Design decisions that matter for a security demo:
 - **Logging:** every API request is logged as a console line *and* a JSON line in
   `server/logs/api.log` (timestamp, request id, method, path, status, duration,
   ip, user id, role, user-agent) — easy to tail during demos or ship to a SIEM.
+  The file is capped: at `LOG_MAX_BYTES` (50 MB by default) it is renamed to
+  `api.log.1`, replacing the previous one, so it never uses more than twice that.
+  A log file that can't be written turns file logging off; it never stops the API.
 - **Rate limiting is handled at the edge** (Fastly), not in the app — the API
   applies no request throttling of its own, keeping the origin a clean target for
   edge-side rate-limiting and bot-management demos.
@@ -750,6 +753,7 @@ Enable it on the server by setting `RESET_TEST_DOMAIN=resettest.dev` (in your ro
 | `ADMIN_PASSWORD` | — | Seeded admin password. In production, if unset, a random one is generated and printed once to the boot log. Dev/test use the demo password. |
 | `DATABASE_PATH` | `server/data/store.db` | `:memory:` used by tests |
 | `LOG_FILE` | `server/logs/api.log` | JSON request log |
+| `LOG_MAX_BYTES` | `52428800` (50 MB) | Size at which the request log is rotated to `api.log.1` (one previous file is kept; minimum 1 MB) |
 | `RESET_TEST_DOMAIN` | — | If set (e.g. `resettest.dev`), `forgot-password` returns the reset token in its response **for that domain only** — lets a test script complete resets without reading logs. Real accounts never leak a token. Leave unset in normal use. |
 
 ## 7. Docker (only after local verification)
@@ -824,6 +828,11 @@ and the cacheable image endpoint are all served from that one origin.
   and in production require a unique `JWT_SECRET` (the app refuses to boot on a
   missing/known-default secret). The seeded admin password is `ADMIN_PASSWORD`
   or randomly generated in production — never a repo default.
+- A sign-in token is checked against its account on every request, so it stops
+  working when the account is deleted (including by **Reset demo data**), when
+  the id is later given to someone else, and when the password is reset — a
+  reset signs the account out everywhere. Seeded demo accounts stay signed in
+  across a demo reset. Role and name are read from the account, not the token.
 - All inputs are Zod-validated; all SQL is parameterised.
 - There are **no intentional vulnerabilities**. If a demo needs exploitable
   endpoints (BOLA, injection, etc.), add them deliberately on a branch.

@@ -32,6 +32,15 @@ services:
       # Persist the SQLite database between restarts. Remove the volume
       # (docker compose down -v) to reset to fresh seed data.
       - store-data:/app/server/data
+    # Every API request prints a line, and Docker keeps container output
+    # forever unless told otherwise. Cap it at 3 × 10 MB so a busy demo can't
+    # fill the host disk. (The JSON request log inside the container is capped
+    # separately by LOG_MAX_BYTES.)
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
 
 volumes:
